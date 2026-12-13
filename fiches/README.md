@@ -109,13 +109,13 @@ n'ont pas toutes été relues à l'image : les formules viennent en partie de l'
 
 ## Ordre de révision conseillé
 
-Par rendement à l'examen plutôt que par ordre des lectures :
+Dans l'ordre des lectures :
 
 1. **C1 → C2 → TD1 → TD2** : application linéaire, projection, SVD (11 points en 2024, 5 en 2025).
 2. **C3 → TD3** : Jacobian d'une couche par la chain rule.
 3. **C4 → TD4** : Lagrangian et dual ; les questions de révision de C4 pour les QCM.
 4. **C5 → lab GMM** : Naive Bayes, Gaussienne affine, une étape d'EM.
-5. **C7 → TD6**, puis **C6 → TD5** : les deux lectures nouvelles qui ont un TD.
+5. **C6 → TD5**, puis **C7 → TD6** : les deux lectures nouvelles qui ont un TD.
 6. **C8 → QCM8** : concepts de la lecture 8.
 7. **Annale 2024** au fil des étapes 1 à 4, **annale 2025** en 1 h 30 à la fin, puis leurs corrigés.
 
