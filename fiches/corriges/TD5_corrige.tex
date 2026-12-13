@@ -1,0 +1,374 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales au corrigé --------------------------
+\newtcolorbox{resultat}{enhanced,breakable,sharp corners,boxrule=0.5pt,colback=white,colframe=black,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newcommand{\question}[2]{\par\medskip\noindent\textbf{\ifx\relax#1\relax Question.\else Question~#1.\fi}~\textit{#2}\par\smallskip}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,babel}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,showstringspaces=false,
+        frame=single,framesep=3pt,xleftmargin=4pt,xrightmargin=4pt,aboveskip=4pt,belowskip=4pt}
+\newcommand{\valpha}{\bm{\alpha}}
+\newcommand{\vp}{\bm{p}}
+\newcommand{\mQ}{\bm{Q}}
+\newcommand{\hmm}[1]{\mathrm{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\tikzset{etat/.style={circle,draw,minimum size=7mm,inner sep=0pt,font=\small},
+         lien/.style={-{Stealth[length=2mm]},semithick}}
+
+\begin{document}
+\fiche{TD5c}{Corrigé du TD5}{Markov chains, PageRank and hidden Markov models}
+
+\textit{À lire après avoir cherché. Les renvois « C6.9 » désignent l'énoncé n°9 de la fiche de cours C6 ; « méthode A,
+B, C » désigne ses trois encadrés méthode. Notations du TD : transition matrix $\mP$ (notée $\mA$ dans la lecture),
+distribution $\vp^{(t)}$ en vecteur ligne, $\mA$ et $\mB$ pour le HMM. Décimales écrites avec un point.}
+
+% =================================================================
+\begin{exo}[Constructing the transition matrix]
+
+\begin{minipage}[c]{0.24\linewidth}
+\centering
+\begin{tikzpicture}
+  \node[etat] (A) at (0,1.6) {A};
+  \node[etat] (B) at (2,1.6) {B};
+  \node[etat] (C) at (2,0) {C};
+  \node[etat] (D) at (0,0) {D};
+  \draw[lien] (A) -- (B);
+  \draw[lien] (A) -- (C);
+  \draw[lien] (B) -- (C);
+  \draw[lien] (C) to[bend left=28] (A);
+  \draw[lien] (D) -- (A);
+  \draw[lien] (D) -- (C);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.73\linewidth}
+Le graphe de la figure 1 a six liens : A$\to$B, A$\to$C, B$\to$C, C$\to$A, D$\to$A, D$\to$C. Le random surfer clique un
+des liens de la page courante, uniformément.
+\end{minipage}
+
+\question{1}{List the states. Write the transition matrix $\mP$ (state order $A,B,C,D$) and check that every row sums to one.}
+
+Les états sont les quatre pages : $S=\{A,B,C,D\}$.
+
+La transition matrix du random surfer (C6.5, exemple C6.6) est définie par
+\[P_{ij}=\PP(X_{t+1}=j\mid X_t=i)=\begin{cases}1/\mathrm{out}(i)&\text{si }i\to j,\\0&\text{sinon,}\end{cases}\]
+où $\mathrm{out}(i)$ est le nombre de liens sortants de la page $i$. On remplit une ligne par page de départ :
+\begin{itemize}
+  \item A pointe vers B et C : $\mathrm{out}(A)=2$, donc $P_{AB}=P_{AC}=\frac12$ ;
+  \item B pointe vers C seulement : $\mathrm{out}(B)=1$, donc $P_{BC}=1$ ;
+  \item C pointe vers A seulement : $\mathrm{out}(C)=1$, donc $P_{CA}=1$ ;
+  \item D pointe vers A et C : $\mathrm{out}(D)=2$, donc $P_{DA}=P_{DC}=\frac12$.
+\end{itemize}
+Sommes des lignes : $\frac12+\frac12=1$, puis $1$, puis $1$, puis $\frac12+\frac12=1$. Chaque ligne est bien une
+distribution de probabilité.
+
+\begin{resultat}
+$S=\{A,B,C,D\}$ et, lignes et colonnes dans l'ordre A, B, C, D :
+\[\mP=\begin{bmatrix}0&\frac12&\frac12&0\\0&0&1&0\\1&0&0&0\\\frac12&0&\frac12&0\end{bmatrix},\qquad\text{chaque ligne somme à }1.\]
+\end{resultat}
+
+\question{2}{Count the incoming links of each page. How would you rank the pages using this count only?}
+
+Les liens entrants de la page $j$ sont les entrées non nulles de la colonne $j$ de $\mP$.
+\begin{itemize}
+  \item Colonne A : deux entrées non nulles (lignes C et D), donc 2 liens entrants.
+  \item Colonne B : une entrée non nulle (ligne A), donc 1 lien entrant.
+  \item Colonne C : trois entrées non nulles (lignes A, B et D), donc 3 liens entrants.
+  \item Colonne D : aucune, donc 0 lien entrant.
+\end{itemize}
+
+\begin{resultat}
+Liens entrants : A : 2, B : 1, C : 3, D : 0. Classement par ce seul comptage : C $>$ A $>$ B $>$ D.
+\end{resultat}
+\end{exo}
+
+% =================================================================
+\begin{exo}[Probability propagation]
+
+\question{3}{Compute $\vp^{(1)}=\vp^{(0)}\mP$ and $\vp^{(2)}=\vp^{(1)}\mP$, with $\vp^{(0)}=(0.25,0.25,0.25,0.25)$. Which page is the most likely after two clicks?}
+
+La distribution se propage par $\vp^{(t+1)}=\vp^{(t)}\mP$ (C6.5, méthode A), c'est-à-dire, composante par composante,
+\[p^{(t+1)}_j=\sum_ip^{(t)}_i\,P_{ij}\qquad(\text{le vecteur ligne }\vp^{(t)}\text{ multiplié par la colonne }j\text{ de }\mP).\]
+
+\emph{Premier clic.}
+\begin{align*}
+p^{(1)}_A&=0.25\times0+0.25\times0+0.25\times1+0.25\times\tfrac12=0.375&&\text{(colonne A)}\\
+p^{(1)}_B&=0.25\times\tfrac12+0.25\times0+0.25\times0+0.25\times0=0.125&&\text{(colonne B)}\\
+p^{(1)}_C&=0.25\times\tfrac12+0.25\times1+0.25\times0+0.25\times\tfrac12=0.5&&\text{(colonne C)}\\
+p^{(1)}_D&=0&&\text{(colonne D nulle)}
+\end{align*}
+Contrôle : $0.375+0.125+0.5+0=1$.
+
+\emph{Deuxième clic.}
+\begin{align*}
+p^{(2)}_A&=p^{(1)}_C\times1+p^{(1)}_D\times\tfrac12=0.5+0=0.5\\
+p^{(2)}_B&=p^{(1)}_A\times\tfrac12=0.1875\\
+p^{(2)}_C&=p^{(1)}_A\times\tfrac12+p^{(1)}_B\times1+p^{(1)}_D\times\tfrac12=0.1875+0.125+0=0.3125\\
+p^{(2)}_D&=0
+\end{align*}
+Contrôle : $0.5+0.1875+0.3125+0=1$.
+
+\begin{resultat}
+$\vp^{(1)}=(0.375,\ 0.125,\ 0.5,\ 0)$ et $\vp^{(2)}=(0.5,\ 0.1875,\ 0.3125,\ 0)$.
+
+Après deux clics, la page la plus probable est \textbf{A} : en moyenne 500 surfers sur 1000 s'y trouvent (après un
+clic c'était C, avec 500 surfers).
+\end{resultat}
+
+\question{4}{Explain the difference between a transition probability $P_{ij}$ and a state probability $p^{(t)}_i$.}
+
+$P_{ij}=\PP(X_{t+1}=j\mid X_t=i)$ est une probabilité \emph{conditionnelle} : la probabilité de cliquer vers $j$ quand on
+est sur $i$. Elle décrit le graphe ; elle ne dépend ni de $t$ ni du point de départ, et chaque \emph{ligne} de $\mP$
+somme à 1.
+
+$p^{(t)}_i=\PP(X_t=i)$ est la probabilité d'\emph{être} sur la page $i$ après $t$ clics (la proportion attendue de
+surfers sur $i$). Elle dépend de $t$ et de $\vp^{(0)}$, et c'est le \emph{vecteur} $\vp^{(t)}$ qui somme à 1.
+
+Exemple : $P_{AB}=\frac12$ à tout instant, alors que $p^{(1)}_B=0.125$ et $p^{(2)}_B=0.1875$. Les deux sont reliées par la
+sum rule :
+\[p^{(t+1)}_j=\sum_ip^{(t)}_i\,P_{ij}.\]
+
+\question{5}{What do you expect to happen to $\vp^{(t)}$ after many clicks?}
+
+On s'attend à ce que $\vp^{(t)}$ se stabilise : elle converge vers une distribution $\vpi$ qu'un clic de plus ne change
+pas, $\vpi=\vpi\mP$. C'est la stationary distribution (C6.7), limite de la power iteration (C6.9).
+
+Ici la page D se vide dès le premier clic, puisque aucun lien n'y mène. Les autres composantes oscillent en
+s'amortissant : la page la plus probable est C à $t=1$, A à $t=2$, puis C à $t=3$, avec
+$\vp^{(3)}=\vp^{(2)}\mP=(0.3125,\ 0.25,\ 0.4375,\ 0)$.
+
+Chaque surfer continue de bouger, mais les proportions de surfers par page ne changent plus : la limite, calculée à la
+question 6, est $(0.4,\ 0.2,\ 0.4,\ 0)$, soit en moyenne 400, 200, 400 et 0 surfers.
+\end{exo}
+
+% =================================================================
+\begin{exo}[Computing the PageRank]
+
+Fonction complétée (power iteration, C6.9) :
+\begin{lstlisting}
+import numpy as np
+
+def pagerank(P, tol=1e-8):
+    n = P.shape[0]
+    p = np.ones(n) / n                              # initial distribution
+    iterations = 0
+    while True:
+        p_next = p @ P                              # propagate one step
+        iterations += 1
+        if np.linalg.norm(p_next - p, ord=1) < tol: # stopping criterion
+            break
+        p = p_next
+    return p_next, iterations
+\end{lstlisting}
+La ligne \code{p\_next = p @ P} calcule $\vp^{(k+1)}=\vp^{(k)}\mP$, le vecteur ligne à gauche. Le test compare
+$\norm{\vp^{(k+1)}-\vp^{(k)}}_1=\sum_i\abs{p^{(k+1)}_i-p^{(k)}_i}$ à \code{tol} : on s'arrête quand un pas de plus ne change
+plus la distribution. Sinon \code{p = p\_next} prépare le pas suivant.
+
+\question{6}{Give the number of iterations, the PageRank vector and the ranking of the pages.}
+
+\emph{Calcul à la main.} Le PageRank est la stationary distribution (C6.7) : on cherche
+$\vpi=(\pi_A,\pi_B,\pi_C,\pi_D)$ telle que
+\[\vpi=\vpi\mP\qquad\text{et}\qquad\pi_A+\pi_B+\pi_C+\pi_D=1.\]
+D'après la méthode B, $\vpi=\vpi\mP$ donne une équation par colonne de $\mP$ :
+\begin{align*}
+\pi_A&=\pi_C+\tfrac12\pi_D&&\text{(colonne A)}\\
+\pi_B&=\tfrac12\pi_A&&\text{(colonne B)}\\
+\pi_C&=\tfrac12\pi_A+\pi_B+\tfrac12\pi_D&&\text{(colonne C)}\\
+\pi_D&=0&&\text{(colonne D)}
+\end{align*}
+La quatrième équation donne $\pi_D=0$. La première devient $\pi_C=\pi_A$, la deuxième donne $\pi_B=\frac12\pi_A$. La
+troisième est alors automatiquement vérifiée ($\frac12\pi_A+\frac12\pi_A+0=\pi_A$) : on la remplace par la normalisation.
+\begin{align*}
+\pi_A+\pi_B+\pi_C+\pi_D&=1\\
+\pi_A+\tfrac12\pi_A+\pi_A+0&=1\\
+\tfrac52\pi_A&=1\\
+\pi_A&=\tfrac25=0.4.
+\end{align*}
+D'où $\pi_B=0.2$, $\pi_C=0.4$, $\pi_D=0$. Contrôle sur la colonne C : $\frac12\times0.4+0.2+0=0.4=\pi_C$.
+
+\emph{Power iteration.} Depuis $\vp^{(0)}$ uniforme, les itérés $\vp^{(k)}$ (arrondis à 4 décimales) sont :
+\begin{center}\small
+\begin{tabular}{@{}c|ccccccccc@{}}
+$k$&0&1&2&3&4&5&10&20&53\\\midrule
+A&0.25&0.375&0.5&0.3125&0.4375&0.4063&0.4063&0.4001&0.4000\\
+B&0.25&0.125&0.1875&0.25&0.1563&0.2188&0.1992&0.1998&0.2000\\
+C&0.25&0.5&0.3125&0.4375&0.4063&0.375&0.3945&0.4000&0.4000\\
+D&0.25&0&0&0&0&0&0&0&0
+\end{tabular}
+\end{center}
+Le critère d'arrêt est atteint pour la première fois à la 53\textsuperscript{e} itération :
+$\norm{\vp^{(52)}-\vp^{(51)}}_1\approx1.5\times10^{-8}$ puis $\norm{\vp^{(53)}-\vp^{(52)}}_1\approx7.5\times10^{-9}<10^{-8}$.
+Le code renvoie le vecteur trouvé à la main.
+
+\begin{resultat}
+PageRank : $\vpi=(\pi_A,\pi_B,\pi_C,\pi_D)=\bigl(\frac25,\frac15,\frac25,0\bigr)=(0.4,\ 0.2,\ 0.4,\ 0)$.
+
+Classement : A et C ex æquo en tête, puis B, puis D. Le code s'arrête après \textbf{53 itérations} (départ uniforme,
+\code{tol = 1e-8}).
+\end{resultat}
+
+\question{7}{Compare with the ranking by incoming links. Page $C$ has the most incoming links: why does page $A$ get the same PageRank as $C$?}
+
+Par liens entrants : C $>$ A $>$ B $>$ D. Par PageRank : A $=$ C $>$ B $>$ D. L'ordre est le même, sauf que A rejoint C
+alors qu'elle a un lien entrant de moins.
+
+L'équation du PageRank (C6.7) pèse chaque lien par l'importance de la page qui le donne :
+\[\pi_j=\sum_{i\to j}\frac{\pi_i}{\mathrm{out}(i)}.\]
+Pour A : $\pi_A=\pi_C+\frac12\pi_D=\pi_C$. La page C n'a qu'un seul lien sortant, vers A : elle lui transmet \emph{toute}
+son importance. Le second lien entrant de A, celui de D, ne vaut rien car $\pi_D=0$.
+
+Pour C : $\pi_C=\frac12\pi_A+\pi_B+\frac12\pi_D$. Ses trois liens entrants apportent la moitié de l'importance de A, toute
+celle de B (qui vaut elle-même $\frac12\pi_A$) et rien de la part de D, soit $\pi_A$ au total.
+
+\begin{resultat}
+A a le même PageRank que C parce que C, la page la plus citée, donne toute son importance à A par son unique lien
+sortant : $\pi_A=\pi_C$. Un lien compte en proportion de l'importance de la page qui le donne, pas pour une voix.
+\end{resultat}
+
+\question{8}{Does the result depend on the initial distribution $\vp^{(0)}$? Justify using Lecture 6.}
+
+Non. D'après le théorème de convergence (C6.9), si la transition matrix est primitive, la stationary distribution est
+unique et $\vp^{(0)}\mP^k\to\vpi$ pour toute distribution initiale $\vp^{(0)}$. Vérifions l'hypothèse sur notre chaîne.
+
+Aucun lien ne mène à D : la colonne D de $\mP$ est nulle, donc $p^{(1)}_D=\sum_ip^{(0)}_iP_{iD}=0$ quel que soit
+$\vp^{(0)}$. Dès le premier clic, le surfer est sur A, B ou C et n'en sort plus.
+
+Sur ces trois pages, la transition matrix est
+\[\mQ=\begin{bmatrix}0&\frac12&\frac12\\0&0&1\\1&0&0\end{bmatrix}\qquad\text{(ordre A, B, C).}\]
+Elle est primitive : le graphe restreint est fortement connexe (A$\to$B$\to$C$\to$A) et il contient un cycle de longueur
+2 (A$\to$C$\to$A) et un cycle de longueur 3 (A$\to$B$\to$C$\to$A), avec $\gcd(2,3)=1$. De fait $\mQ^5$ n'a que des
+entrées strictement positives.
+
+Le théorème C6.9 s'applique donc à $\mQ$ : sa stationary distribution $(0.4,0.2,0.4)$ est unique et elle est atteinte
+depuis toute distribution sur $\{A,B,C\}$, en particulier depuis $\vp^{(1)}$.
+
+\begin{resultat}
+Le résultat ne dépend pas de $\vp^{(0)}$ : pour toute distribution initiale, $\vp^{(k)}\to(0.4,\ 0.2,\ 0.4,\ 0)$. Seul le
+nombre d'itérations change un peu (par exemple 55 en partant de A, 54 en partant de D).
+\end{resultat}
+
+\begin{alerte}
+% À VÉRIFIER : la question 8 renvoie au théorème de convergence de la Lecture 6 (slides 18 et 41), dont l'hypothèse
+% (P primitive) n'est pas satisfaite par la matrice 4 x 4 du TD : la colonne D est nulle, donc aucune puissance de P
+% n'a toutes ses entrées positives. La slide 45 signale d'ailleurs qu'une page sans lien entrant casse les conditions.
+La matrice $\mP$ du TD (4 pages) n'est \textbf{pas} primitive : sa colonne D est nulle, donc toute puissance $\mP^m$
+garde une colonne nulle. Le théorème de la lecture ne s'applique pas directement à $\mP$ ; c'est pourquoi la réponse
+ci-dessus l'applique à la chaîne restreinte aux pages A, B, C. La lecture le signale (remarque C6.11) : une page sans
+lien entrant casse les hypothèses, et le damping factor de Google sert à les rétablir.
+\end{alerte}
+
+\textbf{Remarque de l'énoncé (damping factor).} Avec $d=0.85$ et $n=4$, $\bm G=d\,\mP+\frac{1-d}{n}\1\1^\T$, soit
+$G_{ij}=0.85\,P_{ij}+0.0375$. Pour la ligne A, où $P_{AB}=P_{AC}=\frac12$ :
+\[G_{AA}=G_{AD}=0.0375,\qquad G_{AB}=G_{AC}=0.85\times\tfrac12+0.0375=0.4625,\qquad\text{somme}=1.\]
+Toutes les entrées de $\bm G$ sont strictement positives : $\bm G$ est primitive (avec $m=1$), le PageRank est unique
+et aucune page n'a un score nul.
+\end{exo}
+
+% =================================================================
+\begin{exo}[Hidden states: one filtering step]
+
+Données, lignes dans l'ordre Browsing, Comparing, ReadyToBuy et colonnes de $\mB$ dans l'ordre View, Search, AddToCart,
+Purchase :
+\[\mA=\begin{bmatrix}0.6&0.3&0.1\\0.2&0.6&0.2\\0.1&0.2&0.7\end{bmatrix},\qquad
+\mB=\begin{bmatrix}0.60&0.30&0.10&0.00\\0.20&0.50&0.25&0.05\\0.05&0.10&0.35&0.50\end{bmatrix},\qquad
+\valpha_t=(0.50,\ 0.30,\ 0.20).\]
+
+\question{9}{Which variables are hidden, which are observed? Why is this not an ordinary Markov chain?}
+
+La variable \textbf{cachée} est l'intention du client à l'instant $t$, $S_t\in\{\hmm{Browsing},\hmm{Comparing},\hmm{ReadyToBuy}\}$.
+La variable \textbf{observée} est son action, $O_t\in\{\hmm{View},\hmm{Search},\hmm{AddToCart},\hmm{Purchase}\}$, que le
+site enregistre.
+
+Dans une Markov chain ordinaire, on observe l'état lui-même (pour le PageRank, la page). Ici la chaîne de transition
+matrix $\mA$ porte sur les intentions, qu'on ne voit pas. On voit seulement des actions, émises selon $\mB$ :
+$B_j(o)=\PP(O_t=o\mid S_t=j)$. Une même action peut venir de plusieurs états (AddToCart a une probabilité non nulle dans
+les trois), donc une observation ne révèle pas l'état.
+
+\begin{resultat}
+Cachée : l'intention $S_t$. Observée : l'action $O_t$. C'est un hidden Markov model (C6.13) et non une Markov chain
+ordinaire, car l'état de la chaîne n'est pas observé : on ne peut que maintenir un belief
+$\valpha_t=\PP(S_t\mid o_{1:t})$ sur cet état.
+\end{resultat}
+
+\question{10}{Prediction: compute $\widehat{\valpha}=\valpha_t\mA$. Correction: compute $\valpha'=\widehat{\valpha}\odot\mB(\hmm{AddToCart})$, then normalize.}
+
+On applique la forward recursion (C6.16, méthode C) : prédiction avec $\mA$, correction avec la colonne de $\mB$ de
+l'observation, normalisation.
+
+\emph{Prédiction.} $\widehat\alpha(j)=\sum_i\alpha_t(i)\,A_{ij}$ (le vecteur ligne $\valpha_t$ multiplié par la colonne
+$j$ de $\mA$) :
+\begin{align*}
+\widehat\alpha(\hmm{Browsing})&=0.5\times0.6+0.3\times0.2+0.2\times0.1=0.30+0.06+0.02=0.38\\
+\widehat\alpha(\hmm{Comparing})&=0.5\times0.3+0.3\times0.6+0.2\times0.2=0.15+0.18+0.04=0.37\\
+\widehat\alpha(\hmm{ReadyToBuy})&=0.5\times0.1+0.3\times0.2+0.2\times0.7=0.05+0.06+0.14=0.25
+\end{align*}
+Contrôle : $0.38+0.37+0.25=1$.
+
+\emph{Correction.} $\alpha'(j)=\widehat\alpha(j)\,B_j(\hmm{AddToCart})$, avec la colonne AddToCart de $\mB$,
+$\mB(\hmm{AddToCart})=(0.10,\ 0.25,\ 0.35)$ :
+\begin{align*}
+\alpha'(\hmm{Browsing})&=0.38\times0.10=0.038\\
+\alpha'(\hmm{Comparing})&=0.37\times0.25=0.0925\\
+\alpha'(\hmm{ReadyToBuy})&=0.25\times0.35=0.0875
+\end{align*}
+
+\emph{Normalisation.} $\alpha_{t+1}(j)=\alpha'(j)\big/\sum_i\alpha'(i)$ :
+\begin{align*}
+\sum_i\alpha'(i)&=0.038+0.0925+0.0875=0.218\\
+\valpha_{t+1}&=\Bigl(\frac{0.038}{0.218},\ \frac{0.0925}{0.218},\ \frac{0.0875}{0.218}\Bigr)\approx(0.1743,\ 0.4243,\ 0.4014).
+\end{align*}
+
+\begin{resultat}
+$\widehat{\valpha}=(0.38,\ 0.37,\ 0.25)$, \quad$\valpha'=(0.038,\ 0.0925,\ 0.0875)$, de somme $0.218$,
+
+$\valpha_{t+1}\approx(0.174,\ 0.424,\ 0.401)$ pour (Browsing, Comparing, ReadyToBuy), valeurs arrondies à $10^{-3}$.
+\end{resultat}
+
+\question{11}{Complete the function below and check your result.}
+
+\begin{lstlisting}
+def filtering(alpha, A, emission):
+    prediction = alpha @ A                 # prediction
+    posterior = prediction * emission      # correction
+    return posterior / posterior.sum()     # normalization
+\end{lstlisting}
+\code{alpha @ A} est le produit du vecteur ligne $\valpha_t$ par $\mA$ ; \code{*} est le produit terme à terme ($\odot$)
+par \code{emission}, la colonne de $\mB$ de l'action observée ; la dernière ligne divise par la somme.
+
+Vérification avec la colonne AddToCart (indice 2) :
+\begin{lstlisting}
+A = np.array([[0.6, 0.3, 0.1], [0.2, 0.6, 0.2], [0.1, 0.2, 0.7]])
+B = np.array([[0.60, 0.30, 0.10, 0.00],
+              [0.20, 0.50, 0.25, 0.05],
+              [0.05, 0.10, 0.35, 0.50]])
+alpha = np.array([0.50, 0.30, 0.20])
+filtering(alpha, A, B[:, 2])               # -> [0.1743, 0.4243, 0.4014] (rounded)
+\end{lstlisting}
+
+\begin{resultat}
+La fonction renvoie $(0.1743,\ 0.4243,\ 0.4014)$ (arrondi à 4 décimales) : c'est le résultat de la question 10.
+\end{resultat}
+
+\question{12}{Which state is the most likely? AddToCart is most probable under ReadyToBuy: why is ReadyToBuy not the most likely state?}
+
+L'état le plus probable est $\argmax_j\alpha_{t+1}(j)$ : Comparing ($0.424$), devant ReadyToBuy ($0.401$) et Browsing
+($0.174$).
+
+Par Bayes' rule (voir C5), le belief corrigé est proportionnel au produit du prior (la prédiction) par la likelihood de
+l'observation :
+\[\alpha_{t+1}(j)\ \propto\ \underbrace{\widehat\alpha(j)}_{\text{prior}}\times\underbrace{B_j(\hmm{AddToCart})}_{\text{likelihood}}.\]
+La likelihood est la plus grande pour ReadyToBuy ($0.35$ contre $0.25$ pour Comparing), mais avant l'observation
+Comparing était plus probable que ReadyToBuy ($0.37$ contre $0.25$) :
+\[\underbrace{0.37\times0.25}_{\text{Comparing}}=0.0925\ >\ \underbrace{0.25\times0.35}_{\text{ReadyToBuy}}=0.0875.\]
+L'avantage de likelihood de ReadyToBuy (rapport $0.35/0.25=1.4$) ne compense pas son retard de prior (rapport
+$0.37/0.25=1.48$).
+
+\begin{resultat}
+État le plus probable : \textbf{Comparing} ($\approx0.424$). La likelihood ne décide pas seule : elle est pondérée par
+la prédiction, qui favorisait Comparing. L'observation AddToCart a tout de même fait passer ReadyToBuy de $0.25$ à
+$0.40$.
+\end{resultat}
+\end{exo}
+
+\end{document}

@@ -1,0 +1,296 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+\newtcolorbox{resultat}{enhanced,breakable,sharp corners,boxrule=0.5pt,colback=white,colframe=black,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newcommand{\question}[2]{\par\medskip\noindent\textbf{\ifx\relax#1\relax Question.\else Question~#1.\fi}~\textit{#2}\par\smallskip}
+% Renvois vers les fiches de cours (numéros vérifiés dans les PDF compilés)
+\newcommand{\refMatrice}{C1.6}
+\newcommand{\refRang}{C1.15, C1.16}
+\newcommand{\refNoyau}{C1.18}
+\newcommand{\refRangNoyau}{C1.19}
+\newcommand{\refProj}{C1.28}
+\newcommand{\refSVD}{C2.11}
+\newcommand{\refChain}{C3.4, C3.6}
+\newcommand{\refDual}{C4.14}
+\newcommand{\refNB}{C5.12}
+\newcommand{\refLaplace}{C5.14}
+\begin{document}
+\fiche{E24c}{Corrigé de l'annale 2024}{Exam MDL, November 27, 2024}
+
+\textit{Sujet : \texttt{examens/Exam2024.pdf} (1 h 30, calculatrice autorisée, 20 points). À lire \textbf{après} avoir
+cherché. Chaque réponse écrit la formule avant les nombres, comme le demande le guide de révision. Renvois :
+« C2.9 » = fiche C2, énoncé n°9.}
+
+\medskip
+\begin{tabularx}{\linewidth}{@{}lXr@{}}
+\toprule
+Exercice & Contenu & Points\\
+\midrule
+1 & Application linéaire : transformation matrix, rank, kernel et image, SVD complète & 8\\
+2 & Projection orthogonale sur un plan de $\R^3$ & 3\\
+3 & Lagrangian, dual function, problème dual & 3\\
+4 & Jacobian d'une couche $f = \mA\sin(\mB\vx)$ & 3\\
+5 & Naive Bayes sur 5 emails & 3\\
+\bottomrule
+\end{tabularx}
+
+Repère de temps : $90/20 = 4{,}5$ minutes par point. L'exercice 1 mérite donc 35 minutes au plus, dont 15 pour $\mU$ et $\mV$.
+
+% ====================================================================
+\section*{Exercice 1 -- Application linéaire et SVD (8 points)}
+
+On étudie $\Phi : \R^2 \to \R^2$, $\Phi(x_1, x_2) = (x_1 + 2x_2,\ 3x_1 + 4x_2)$.
+
+\question{(a)}{Transformation matrix $\mA_\Phi$.}
+Les colonnes de $\mA_\Phi$ sont les images des vecteurs de la base canonique (\refMatrice) :
+\[
+\Phi(\bm{e}_1) = \begin{bmatrix}1\\3\end{bmatrix},\qquad \Phi(\bm{e}_2) = \begin{bmatrix}2\\4\end{bmatrix}.
+\]
+On vérifie que $\mA_\Phi\vx$ redonne bien $\Phi(\vx)$.
+\begin{resultat}
+\[ \mA_\Phi = \begin{bmatrix}1 & 2\\ 3 & 4\end{bmatrix}. \]
+\end{resultat}
+
+\question{(b)}{Rank de $\mA_\Phi$.}
+Pour une matrice $2\times 2$, le rank vaut 2 si et seulement si le determinant est non nul (\refRang) :
+\[ \det(\mA_\Phi) = 1\cdot 4 - 2\cdot 3 = -2 \neq 0. \]
+Autre justification : l'opération $L_2 \leftarrow L_2 - 3L_1$ donne $\begin{bmatrix}1&2\\0&-2\end{bmatrix}$, qui a deux pivots.
+\begin{resultat}
+$\rk(\mA_\Phi) = 2$ : les deux colonnes sont linéairement indépendantes.
+\end{resultat}
+
+\question{(c)}{Kernel et image de $\Phi$, et leurs dimensions.}
+\emph{Kernel.} On résout $\mA_\Phi\vx = \vzero$ (\refNoyau) :
+\begin{align*}
+x_1 + 2x_2 &= 0\\
+3x_1 + 4x_2 &= 0 && \xrightarrow{\ L_2 - 3L_1\ }\quad -2x_2 = 0 .
+\end{align*}
+Donc $x_2 = 0$, puis $x_1 = 0$.
+
+\emph{Image.} L'image est l'espace engendré par les colonnes de $\mA_\Phi$. Les deux colonnes sont indépendantes, elles
+engendrent donc tout $\R^2$.
+
+\emph{Contrôle} par le rank--nullity theorem (\refRangNoyau) : $\dim\ker(\Phi) + \dim\Ima(\Phi) = 0 + 2 = 2 = \dim\R^2$.
+\begin{resultat}
+$\ker(\Phi) = \{\vzero\}$, de dimension 0 ; $\Ima(\Phi) = \R^2$, de dimension 2. $\Phi$ est injective et surjective.
+\end{resultat}
+
+\question{(d)}{SVD de $\mA_\Phi$ : singular values et $\mSigma$, puis $\mU$ et $\mV$.}
+On cherche $\mA = \mU\mSigma\mV^\T$ avec $\mU$, $\mV$ orthogonales (SVD : \refSVD, et la méthode qui suit cet énoncé). On note $\mA = \mA_\Phi$.
+
+\emph{Étape 1 : $\mA^\T\mA$.}
+\[
+\mA^\T\mA = \begin{bmatrix}1&3\\2&4\end{bmatrix}\begin{bmatrix}1&2\\3&4\end{bmatrix}
+= \begin{bmatrix}10 & 14\\ 14 & 20\end{bmatrix}.
+\]
+
+\emph{Étape 2 : eigenvalues de $\mA^\T\mA$.} Pour une $2\times 2$, le polynôme caractéristique est
+$\lambda^2 - \tr\,\lambda + \det$ :
+\begin{align*}
+\lambda^2 - 30\lambda + (10\cdot 20 - 14^2) &= \lambda^2 - 30\lambda + 4 = 0\\
+\lambda &= 15 \pm \sqrt{15^2 - 4} = 15 \pm \sqrt{221}, \qquad \sqrt{221}\approx 14{,}866\\
+\lambda_1 &\approx 29{,}866, \qquad \lambda_2 \approx 0{,}134 .
+\end{align*}
+
+\emph{Étape 3 : singular values.} $\sigma_i = \sqrt{\lambda_i}$, rangées par ordre décroissant :
+\[ \sigma_1 = \sqrt{29{,}866} \approx 5{,}465, \qquad \sigma_2 = \sqrt{0{,}134}\approx 0{,}366 . \]
+\emph{Contrôles} (30 secondes à la calculatrice) : $\sigma_1\sigma_2 = \sqrt{\lambda_1\lambda_2} = \sqrt{4} = 2 = \abs{\det\mA}$ ;
+$\sigma_1^2 + \sigma_2^2 = 30 = 1^2 + 2^2 + 3^2 + 4^2$.
+\begin{resultat}
+\[ \mSigma = \begin{bmatrix}\sigma_1 & 0\\ 0 & \sigma_2\end{bmatrix} \approx \begin{bmatrix}5{,}465 & 0\\ 0 & 0{,}366\end{bmatrix}. \]
+\end{resultat}
+
+\emph{Étape 4 : right singular vectors (colonnes de $\mV$).} Ce sont les eigenvectors normalisés de $\mA^\T\mA$.
+La première ligne de $(\mA^\T\mA - \lambda\mI)\vv = \vzero$ s'écrit $(10 - \lambda)v_x + 14 v_y = 0$, donc
+$\vv \propto (14,\ \lambda - 10)$.
+\begin{align*}
+\lambda_1 :\quad & (14,\ 19{,}866), \quad \text{norme } \sqrt{14^2 + 19{,}866^2} \approx 24{,}303
+  &&\Rightarrow\ \vv_1 \approx \begin{bmatrix}0{,}576\\ 0{,}817\end{bmatrix}\\
+\lambda_2 :\quad & (14,\ -9{,}866), \quad \text{norme } \sqrt{14^2 + 9{,}866^2} \approx 17{,}127
+  &&\Rightarrow\ \vv_2 \approx \begin{bmatrix}0{,}817\\ -0{,}576\end{bmatrix}
+\end{align*}
+On vérifie $\vv_1^\T\vv_2 = 0{,}576\cdot 0{,}817 - 0{,}817\cdot 0{,}576 = 0$.
+
+\emph{Étape 5 : left singular vectors (colonnes de $\mU$).} $\vu_i = \mA\vv_i/\sigma_i$ :
+\begin{align*}
+\mA\vv_1 &\approx \begin{bmatrix}0{,}576 + 2\cdot 0{,}817\\ 3\cdot 0{,}576 + 4\cdot 0{,}817\end{bmatrix}
+          = \begin{bmatrix}2{,}211\\ 4{,}998\end{bmatrix}
+  &&\Rightarrow\ \vu_1 = \frac{\mA\vv_1}{5{,}465} \approx \begin{bmatrix}0{,}405\\ 0{,}915\end{bmatrix}\\
+\mA\vv_2 &\approx \begin{bmatrix}0{,}817 - 2\cdot 0{,}576\\ 3\cdot 0{,}817 - 4\cdot 0{,}576\end{bmatrix}
+          = \begin{bmatrix}-0{,}335\\ 0{,}148\end{bmatrix}
+  &&\Rightarrow\ \vu_2 = \frac{\mA\vv_2}{0{,}366} \approx \begin{bmatrix}-0{,}915\\ 0{,}405\end{bmatrix}
+\end{align*}
+\begin{resultat}
+\[
+\mA = \mU\mSigma\mV^\T,\qquad
+\mU \approx \begin{bmatrix}0{,}405 & -0{,}915\\ 0{,}915 & 0{,}405\end{bmatrix},\quad
+\mSigma \approx \begin{bmatrix}5{,}465 & 0\\ 0 & 0{,}366\end{bmatrix},\quad
+\mV \approx \begin{bmatrix}0{,}576 & 0{,}817\\ 0{,}817 & -0{,}576\end{bmatrix}.
+\]
+\end{resultat}
+
+\begin{remarque}
+\begin{itemize}
+\item Les signes ne sont pas uniques : on peut changer le signe de $\vv_i$ à condition de changer aussi celui de $\vu_i$.
+\item Diviser par $\sigma_2 \approx 0{,}366$ amplifie les erreurs d'arrondi. Pour $\vu_2$, il est plus sûr de prendre le
+  vecteur unitaire orthogonal à $\vu_1$, soit $(-0{,}915,\ 0{,}405)$, et de garder le signe donné par $\mA\vv_2$.
+\item Contrôle final : la première ligne de $\mU\mSigma\mV^\T$ vaut
+  $(0{,}405\cdot 5{,}465\cdot 0{,}576 + 0{,}915\cdot 0{,}366\cdot 0{,}817,\ \ 0{,}405\cdot 5{,}465\cdot 0{,}817 - 0{,}915\cdot 0{,}366\cdot 0{,}576)
+  \approx (1{,}00,\ 2{,}00)$.
+\end{itemize}
+\end{remarque}
+
+% ====================================================================
+\section*{Exercice 2 -- Projection orthogonale (3 points)}
+
+$\vb = (2, 1, -1)^\T$ et $U = \spn\{\vb_1, \vb_2\}$ avec $\vb_1 = (1,0,0)^\T$, $\vb_2 = (0,1,1)^\T$.
+
+\question{(a)}{Projection orthogonale $\pi_U(\vb)$.}
+On pose $\mB = [\vb_1\ \vb_2]$. La projection est $\pi_U(\vb) = \mB\bm{\lambda}$, où $\bm{\lambda}$ résout les normal
+equations $\mB^\T\mB\,\bm{\lambda} = \mB^\T\vb$ (\refProj) :
+\begin{align*}
+\mB^\T\mB &= \begin{bmatrix}\vb_1^\T\vb_1 & \vb_1^\T\vb_2\\ \vb_2^\T\vb_1 & \vb_2^\T\vb_2\end{bmatrix}
+           = \begin{bmatrix}1 & 0\\ 0 & 2\end{bmatrix},
+&
+\mB^\T\vb &= \begin{bmatrix}\vb_1^\T\vb\\ \vb_2^\T\vb\end{bmatrix}
+           = \begin{bmatrix}2\\ 1 - 1\end{bmatrix} = \begin{bmatrix}2\\ 0\end{bmatrix}.
+\end{align*}
+La matrice $\mB^\T\mB$ est diagonale (la base est orthogonale), donc $\lambda_1 = 2/1 = 2$ et $\lambda_2 = 0/2 = 0$.
+\begin{resultat}
+\[ \pi_U(\vb) = 2\,\vb_1 + 0\,\vb_2 = \begin{bmatrix}2\\0\\0\end{bmatrix}. \]
+\end{resultat}
+
+\question{(b)}{Vérifier que $\pi_U(\vb) \in U$ et que $\vb - \pi_U(\vb) \perp U$.}
+\emph{Appartenance.} $\pi_U(\vb) = 2\vb_1$ est une combinaison linéaire de $\vb_1$ et $\vb_2$, donc $\pi_U(\vb)\in U$.
+
+\emph{Orthogonalité.} Le residual est $\bm{r} = \vb - \pi_U(\vb) = (0, 1, -1)^\T$. Il suffit de tester les deux vecteurs
+qui engendrent $U$ :
+\[ \bm{r}^\T\vb_1 = 0, \qquad \bm{r}^\T\vb_2 = 0\cdot 0 + 1\cdot 1 + (-1)\cdot 1 = 0 . \]
+\begin{resultat}
+$\pi_U(\vb)\in U$ et $\vb - \pi_U(\vb) = (0,1,-1)^\T$ est orthogonal à $U$. La distance de $\vb$ à $U$ vaut
+$\norm{\bm{r}} = \sqrt{2}\approx 1{,}414$.
+\end{resultat}
+
+% ====================================================================
+\section*{Exercice 3 -- Lagrangian et dualité (3 points)}
+
+Minimiser $f(x, y) = x^2 + y^2$ sous la contrainte $g(x, y) = x + y - 1 \le 0$.
+
+\question{(a)}{Lagrangian.}
+La contrainte est déjà sous la forme $g \le 0$ ; on lui associe un multiplicateur $\lambda \ge 0$ (\refDual).
+\begin{resultat}
+\[ \Lc(x, y, \lambda) = x^2 + y^2 + \lambda\,(x + y - 1), \qquad \lambda \ge 0 . \]
+\end{resultat}
+
+\question{(b)}{Dual function, en minimisant le Lagrangian sur $x$ et $y$.}
+À $\lambda$ fixé, $\Lc$ est convexe en $(x, y)$ : son minimum est au point où le gradient s'annule.
+\begin{align*}
+\pd{\Lc}{x} = 2x + \lambda = 0 \ &\Rightarrow\ x = -\tfrac{\lambda}{2}, &
+\pd{\Lc}{y} = 2y + \lambda = 0 \ &\Rightarrow\ y = -\tfrac{\lambda}{2}.
+\end{align*}
+On remplace dans $\Lc$ :
+\begin{align*}
+g(\lambda) &= \tfrac{\lambda^2}{4} + \tfrac{\lambda^2}{4} + \lambda\left(-\tfrac{\lambda}{2} - \tfrac{\lambda}{2} - 1\right)\\
+           &= \tfrac{\lambda^2}{2} - \lambda^2 - \lambda .
+\end{align*}
+\begin{resultat}
+\[ g(\lambda) = -\tfrac{1}{2}\lambda^2 - \lambda \qquad\text{(fonction concave de $\lambda$).} \]
+\end{resultat}
+(L'énoncé note la dual function $g(\lambda)$, comme la contrainte ; les slides la notent $D(\lambda)$.)
+
+\question{(c)}{Problème dual et $\lambda^\star$.}
+Le problème dual est
+\[ \max_{\lambda \ge 0}\ g(\lambda) = \max_{\lambda\ge 0}\ \left(-\tfrac12\lambda^2 - \lambda\right). \]
+La dérivée $g'(\lambda) = -\lambda - 1$ s'annule en $\lambda = -1$, qui \textbf{n'est pas admissible}. Sur $\lambda \ge 0$ on a
+$g'(\lambda) \le -1 < 0$ : $g$ est décroissante, son maximum est atteint au bord.
+\begin{resultat}
+$\lambda^\star = 0$, et la valeur optimale du dual est $g(0) = 0$.
+\end{resultat}
+\emph{Interprétation.} Avec $\lambda^\star = 0$ on retrouve $x^\star = y^\star = -\lambda^\star/2 = 0$. Ce point est
+admissible ($0 + 0 - 1 = -1 \le 0$) et $f(0,0) = 0$ : la valeur du primal est égale à celle du dual (strong duality).
+Le minimum sans contrainte satisfait déjà la contrainte : elle est \emph{inactive}, d'où un multiplicateur nul
+(complementary slackness : $\lambda^\star g(x^\star, y^\star) = 0\cdot(-1) = 0$).
+
+% ====================================================================
+\section*{Exercice 4 -- Jacobian et chain rule (3 points)}
+
+$f(\vz) = \mA\sin(\vz)$, $\vz = \mB\vx$, avec $\vx\in\R^m$, $\mA\in\R^{n\times p}$, $\mB\in\R^{p\times m}$, et $\sin$ appliqué
+élément par élément.
+
+\question{(a)}{Dimensions du Jacobian $J_f(\vx)$.}
+On suit les dimensions le long de la composition :
+\[
+\vx\in\R^m \ \xrightarrow{\ \mB\ }\ \vz = \mB\vx\in\R^p \ \xrightarrow{\ \sin\ }\ \sin(\vz)\in\R^p
+\ \xrightarrow{\ \mA\ }\ f\in\R^n .
+\]
+Vue comme fonction de $\vx$, $f$ va de $\R^m$ dans $\R^n$. Le Jacobian a une ligne par sortie et une colonne par
+entrée (\refChain).
+\begin{resultat}
+$J_f(\vx) = \dfrac{\dd f}{\dd\vx}\in\R^{n\times m}$. Les Jacobians intermédiaires :
+$\dfrac{\partial f}{\partial \sin(\vz)}\in\R^{n\times p}$,\ \
+$\dfrac{\partial \sin(\vz)}{\partial\vz}\in\R^{p\times p}$,\ \
+$\dfrac{\partial\vz}{\partial\vx}\in\R^{p\times m}$.
+\end{resultat}
+
+\question{(b)}{Calcul de $J_f(\vx)$ par la chain rule.}
+\begin{align*}
+\pd{\vz}{\vx} &= \mB && \text{(application linéaire)}\\
+\pd{\sin(\vz)}{\vz} &= \diag\bigl(\cos(z_1), \dots, \cos(z_p)\bigr) && \text{(element-wise : $\partial\sin(z_i)/\partial z_j = 0$ si $i\neq j$)}\\
+\pd{f}{\sin(\vz)} &= \mA && \text{(application linéaire)}
+\end{align*}
+La chain rule multiplie ces Jacobians de la sortie vers l'entrée :
+\[ J_f(\vx) = \pd{f}{\sin(\vz)}\cdot\pd{\sin(\vz)}{\vz}\cdot\pd{\vz}{\vx} . \]
+\begin{resultat}
+\[ J_f(\vx) = \mA\,\diag\bigl(\cos(\mB\vx)\bigr)\,\mB \ \in\R^{n\times m},
+\qquad [J_f(\vx)]_{ij} = \sum_{k=1}^{p} A_{ik}\cos(z_k)\,B_{kj} . \]
+\end{resultat}
+\emph{Contrôle des dimensions :} $(n\times p)(p\times p)(p\times m) = n\times m$.
+
+% ====================================================================
+\section*{Exercice 5 -- Naive Bayes (3 points)}
+
+Cinq emails, deux features binaires : $x_1$ (\emph{discount}) et $x_2$ (\emph{offer}). Spam : emails 1, 3, 4 avec
+$(x_1,x_2) = (1,1), (0,1), (1,1)$. Not Spam : emails 2, 5 avec $(1,0), (0,0)$.
+
+\question{(a)}{Prior probabilities.}
+Un prior est la fréquence de la classe dans les données (\refNB).
+\begin{resultat}
+\[ P(\text{Spam}) = \tfrac{3}{5} = 0{,}6, \qquad P(\text{Not Spam}) = \tfrac{2}{5} = 0{,}4 . \]
+\end{resultat}
+
+\question{(b)}{Likelihoods.}
+$P(x_i = 1 \mid y)$ est la proportion des emails de la classe $y$ qui ont $x_i = 1$.
+\begin{resultat}
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+ & $P(x_1 = 1 \mid y)$ & $P(x_2 = 1 \mid y)$\\
+\midrule
+Spam (3 emails) & $2/3$ & $3/3 = 1$\\
+Not Spam (2 emails) & $1/2$ & $0/2 = 0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Et $P(x_i = 0\mid y) = 1 - P(x_i = 1\mid y)$.
+\end{resultat}
+
+\question{(c)}{Classer un nouvel email $x_1 = 1$, $x_2 = 1$.}
+Avec l'hypothèse d'indépendance conditionnelle des features sachant la classe,
+\[ P(y \mid x_1, x_2) \ \propto\ P(y)\,P(x_1\mid y)\,P(x_2\mid y) . \]
+\begin{align*}
+\text{Spam :}\quad & \tfrac35\cdot\tfrac23\cdot 1 = \tfrac25 = 0{,}4\\
+\text{Not Spam :}\quad & \tfrac25\cdot\tfrac12\cdot 0 = 0
+\end{align*}
+\begin{resultat}
+Le score de Spam est le plus grand : l'email est classé \textbf{Spam}. Après normalisation,
+$P(\text{Spam}\mid x) = \dfrac{0{,}4}{0{,}4 + 0} = 1$.
+\end{resultat}
+
+\begin{remarque}
+Le facteur $P(x_2 = 1\mid\text{Not Spam}) = 0$ annule tout le score de Not Spam, à cause d'un seul comptage nul sur
+deux emails. C'est le problème du zero count, que le Laplace smoothing corrige (\refLaplace) :
+$P(x_i = 1\mid y) = \frac{N_{iy}+1}{N_y+2}$. Ici on obtiendrait $\tfrac35\cdot\tfrac35\cdot\tfrac45 = 0{,}288$ pour Spam et
+$\tfrac25\cdot\tfrac24\cdot\tfrac14 = 0{,}05$ pour Not Spam : toujours Spam, avec une posterior de
+$0{,}288/0{,}338\approx 0{,}85$ au lieu de 1. L'énoncé ne le demande pas.
+\end{remarque}
+
+\end{document}

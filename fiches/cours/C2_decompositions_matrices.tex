@@ -1,0 +1,320 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+% ---------- Macros locales -------------------------------------
+\newcommand{\vp}{\bm{p}}
+\newcommand{\hA}{\hat{\mA}}
+\newcommand{\pmat}[1]{\begin{pmatrix}#1\end{pmatrix}}
+% petite matrice ou petit vecteur colonne dans une ligne de texte
+\newcommand{\sm}[1]{\left(\begin{smallmatrix}#1\end{smallmatrix}\right)}
+\begin{document}
+\fiche{C2}{Décompositions de matrices}{Matrix decompositions}
+
+\textit{Sources : Lecture 2, slides 5--41 (appendice : slides 43--44) ; TD2. Questions d'examen visées : annales 2024 et
+2025, ex.~1\,(d) (SVD d'une matrice $2\times2$). Rank, kernel, image, matrices orthogonales : fiche C1.}
+
+\section*{1. Determinant et trace}
+
+\begin{definition}[Determinant et trace, slides 6--8 et 43]\label{C2:dettr}
+Soit $\mA\in\R^{n\times n}$ (matrice \textbf{carrée}).
+\begin{itemize}
+  \item \emph{Determinant} (déterminant) : $\abs{\det(\mA)}$ est le facteur par lequel $\mA$ multiplie les volumes ; le
+  signe dit si l'orientation est conservée ou renversée. $\det(\mA)=0$ : une dimension au moins est écrasée. Donc
+  $\det(\mA)\neq0\iff\mA$ \textbf{est inversible}. Cas $2\times2$ : $\det\sm{a&b\\c&d}=ad-bc$.
+  \item \emph{Trace} : $\tr(\mA)=\sum_{i=1}^na_{ii}$. Elle ne dépend pas de la base : $\tr(\mP^{-1}\mA\mP)=\tr(\mA)$.
+  Taux d'expansion : pour le flot $\dot{\vx}=\mA\vx$, $\mathrm{Vol}(t)=\mathrm{Vol}(0)\,e^{\tr(\mA)t}$ (divergence, voir C3).
+  \item \emph{Propriétés} (appendice) : $\det(\mA\mB)=\det(\mA)\det(\mB)$ ; $\det(\mA^\T)=\det(\mA)$ ;
+  $\det(\mA^{-1})=1/\det(\mA)$ ; matrice triangulaire : produit de la diagonale. Échanger deux lignes change le signe ;
+  multiplier une ligne par $c$ multiplie $\det$ par $c$ ; ajouter à une ligne un multiple d'une autre ne change rien.
+\end{itemize}
+\end{definition}
+
+\section*{2. Eigenvalues et eigenvectors}
+
+\begin{definition}[Eigenvalue, eigenvector, eigenspace, slides 10--11]\label{C2:eigen}
+Soit $\mA\in\R^{n\times n}$. Un vecteur $\vx\neq\vzero$ est un \emph{eigenvector} (vecteur propre) de $\mA$, associé à
+l'\emph{eigenvalue} (valeur propre) $\lambda$, si
+\[\mA\vx=\lambda\vx.\]
+$\mA$ conserve la \textbf{direction} de $\vx$ et ne fait que l'étirer ($\abs\lambda>1$), la contracter
+($0<\abs\lambda<1$), la retourner ($\lambda<0$) ou l'écraser sur $\vzero$ ($\lambda=0$). Tout multiple non nul de $\vx$
+est encore un eigenvector. L'\emph{eigenspace} (sous-espace propre) de $\lambda$ est $E_\lambda=\ker(\mA-\lambda\mI)$.
+\end{definition}
+
+\begin{proposition}[Characteristic equation, slides 12 et 17]\label{C2:carac}
+$\lambda$ est une eigenvalue de $\mA$ $\iff$ $\mA-\lambda\mI$ n'est pas inversible $\iff$
+\[\det(\mA-\lambda\mI)=0\qquad\text{(\emph{characteristic equation}, équation caractéristique)}.\]
+Si $\lambda_1,\dots,\lambda_n$ sont les eigenvalues comptées avec multiplicité :
+$\det(\mA)=\prod_i\lambda_i$ et $\tr(\mA)=\sum_i\lambda_i$. En particulier, $0$ est une eigenvalue $\iff$ $\mA$ n'est pas
+inversible. La plus grande $\abs{\lambda_i}$ contrôle les applications répétées de $\mA$.
+\end{proposition}
+
+\begin{methode}[Méthode : eigenvalues et eigenvectors à la main]
+\begin{enumerate}
+  \item Résoudre $\det(\mA-\lambda\mI)=0$. En $2\times2$, en développant : $\lambda^2-\tr(\mA)\,\lambda+\det(\mA)=0$.
+  \item Pour chaque $\lambda$, résoudre $(\mA-\lambda\mI)\vx=\vzero$. En $2\times2$ les deux lignes sont proportionnelles :
+  une équation suffit. \emph{Raccourci} : si la première ligne de $\mA-\lambda\mI$ est $(a-\lambda\ \ b)$ avec $b\neq0$,
+  le vecteur $\sm{b\\\lambda-a}$ convient.
+  \item Contrôler : $\sum\lambda_i=\tr(\mA)$, $\prod\lambda_i=\det(\mA)$, et $\mA\vx=\lambda\vx$ sur un vecteur trouvé.
+\end{enumerate}
+\end{methode}
+
+\begin{exemple}[slides 13--14]\label{C2:ex-eigen}
+$\mA=\sm{4&2\\1&3}$ : $\det(\mA-\lambda\mI)=(4-\lambda)(3-\lambda)-2=\lambda^2-7\lambda+10$, donc $\lambda_1=5$,
+$\lambda_2=2$. Pour $\lambda=5$ : $\sm{-1&2\\1&-2}\vx=\vzero\iff x_1=2x_2$, d'où $E_5=\spn\bigl[\sm{2\\1}\bigr]$ ; de même
+$E_2=\spn\bigl[\sm{1\\-1}\bigr]$. Les deux eigenvectors sont linéairement indépendants : ils forment une base de $\R^2$.
+\end{exemple}
+
+\begin{exemple}[Lectures géométriques, slides 15--16]\label{C2:ex-geo}
+\textbf{Diagonale} $\sm{1/2&0\\0&2}$ : eigenvalues $\frac12$ et $2$, deux eigendirections (les axes), contraction
+horizontale et expansion verticale. \textbf{Shear} $\sm{1&1/2\\0&1}$ : eigenvalue $1$ double, \emph{une seule}
+eigendirection. \textbf{Rotation} de $\pi/6$ : aucune eigendirection réelle dans $\R^2$. \textbf{Collapse}
+$\sm{1&-1\\-1&1}$ : eigenvalues $0$ et $2$, une direction écrasée, le plan est envoyé sur une droite.
+\textbf{Symétrique} $\sm{1&1/2\\1/2&1}$ : eigenvalues $0{,}5$ et $1{,}5$, deux eigendirections \emph{perpendiculaires}.
+\end{exemple}
+
+\section*{3. Eigendecomposition et spectral theorem}
+
+\begin{theoreme}[Eigendecomposition, slides 19--20]\label{C2:eigendec}
+Soit $\mA\in\R^{n\times n}$ possédant $n$ eigenvectors \textbf{linéairement indépendants} $\vp_1,\dots,\vp_n$
+($\mA\vp_i=\lambda_i\vp_i$). Avec $\mP=\pmat{\vp_1&\cdots&\vp_n}$ (eigenvectors en colonnes) et
+$\mD=\diag(\lambda_1,\dots,\lambda_n)$ (même ordre), on a $\mA\mP=\mP\mD$, donc
+\[\mA=\mP\mD\mP^{-1}.\]
+De droite à gauche : $\mP^{-1}$ exprime l'entrée dans la base des eigenvectors, $\mD$ étire chaque eigendirection
+indépendamment, $\mP$ revient aux coordonnées de départ. Intérêt : $\mD^k=\diag(\lambda_1^k,\dots,\lambda_n^k)$ et
+$\mD^{-1}=\diag(\lambda_1^{-1},\dots,\lambda_n^{-1})$ (si les $\lambda_i\neq0$) sont immédiats ; d'où $\mA^k=\mP\mD^k\mP^{-1}$.
+\end{theoreme}
+
+\begin{remarque}[Quand l'eigendecomposition existe, slides 23 et 44]\label{C2:echec}
+Une matrice carrée est diagonalisable exactement quand elle a $n$ eigenvectors linéairement indépendants ; c'est le cas
+si elle a $n$ eigenvalues distinctes. Échecs : $\sm{2&1\\0&2}$ n'a qu'une eigendirection ; une rotation réelle peut
+n'avoir aucun eigenvector réel ; une matrice rectangulaire n'a pas d'eigendecomposition.
+\end{remarque}
+
+\begin{theoreme}[Spectral theorem, slide 18]\label{C2:spectral}
+Si $\mA\in\R^{n\times n}$ est \textbf{symétrique} ($\mA^\T=\mA$), alors toutes ses eigenvalues sont réelles et $\mA$
+possède une base \textbf{orthonormale} d'eigenvectors. Des eigenvectors associés à des eigenvalues différentes sont
+orthogonaux. En prenant une telle base pour colonnes de $\mP$, la matrice $\mP$ est orthogonale ($\mP^{-1}=\mP^\T$) et
+\[\mA=\mP\mD\mP^\T.\]
+\end{theoreme}
+
+\begin{exemple}[Diagonalisation orthogonale, slide 22]\label{C2:ex-sym}
+$\mA=\sm{2&1\\1&2}$ : $\lambda^2-4\lambda+3=0$, donc $\lambda_1=1$, $\lambda_2=3$. Eigenvectors \textbf{normalisés} :
+$\vp_1=\frac1{\sqrt2}\sm{1\\-1}$, $\vp_2=\frac1{\sqrt2}\sm{1\\1}$ (orthogonaux). D'où
+$\mP=\frac1{\sqrt2}\sm{1&1\\-1&1}$, $\mD=\sm{1&0\\0&3}$ et $\mA=\mP\mD\mP^\T$.
+\end{exemple}
+
+\section*{4. Singular value decomposition (SVD)}
+
+\begin{proposition}[$\mA^\T\mA$ et $\mA\mA^\T$, slide 24]\label{C2:ata}
+Pour toute $\mA\in\R^{m\times n}$, les matrices $\mA^\T\mA\in\R^{n\times n}$ et $\mA\mA^\T\in\R^{m\times m}$ sont
+symétriques et \emph{positive semidefinite} : elles ont des eigenvectors orthonormaux et des eigenvalues $\ge0$.
+\end{proposition}
+\begin{idee}
+$(\mA^\T\mA)^\T=\mA^\T\mA$ ; si $\mA^\T\mA\vv=\lambda\vv$ avec $\norm\vv=1$, alors $\lambda=\vv^\T\mA^\T\mA\vv=\norm{\mA\vv}^2\ge0$.
+Puis spectral theorem (\ref{C2:spectral}).
+\end{idee}
+
+\begin{theoreme}[SVD, slides 25--27]\label{C2:svd}
+\textbf{Toute} matrice $\mA\in\R^{m\times n}$ (carrée ou rectangulaire) s'écrit
+\[\mA=\mU\mSigma\mV^\T,\]
+\begin{itemize}
+  \item $\mV\in\R^{n\times n}$ orthogonale : colonnes $\vv_i$ (\emph{right singular vectors}), directions orthonormales de l'entrée $\R^n$ ;
+  \item $\mSigma\in\R^{m\times n}$, \textbf{même taille que $\mA$} : les \emph{singular values} (valeurs singulières)
+  $\sigma_1\ge\sigma_2\ge\dots\ge0$ sur la diagonale, des zéros ailleurs ;
+  \item $\mU\in\R^{m\times m}$ orthogonale : colonnes $\vu_i$ (\emph{left singular vectors}), directions orthonormales de la sortie $\R^m$.
+\end{itemize}
+« Rotate--scale--rotate » : $\mV^\T$ aligne l'entrée sur les $\vv_i$, $\mSigma$ étire, $\mU$ place le résultat dans
+l'espace de sortie. Les $\vv_i$ sont des eigenvectors de $\mA^\T\mA$ ($\mA^\T\mA\,\vv_i=\lambda_i\vv_i$) et
+\[\sigma_i=\sqrt{\lambda_i},\qquad\vu_i=\frac{\mA\vv_i}{\sigma_i}\ \text{ pour tout }\sigma_i\neq0,\qquad\text{d'où}\quad\mA\vv_i=\sigma_i\vu_i.\]
+\end{theoreme}
+
+\begin{methode}[Méthode : SVD à la main d'une petite matrice $\mA\in\R^{m\times n}$ (question d'examen)]
+\begin{enumerate}
+  \item \textbf{Calculer $\mS=\mA^\T\mA$} ($n\times n$, symétrique : $s_{ij}$ = produit scalaire des colonnes $i$ et $j$ de $\mA$).
+  \item \textbf{Eigenvalues de $\mS$} : résoudre $\det(\mS-\lambda\mI)=0$ ; en $2\times2$ :
+  $\lambda^2-\tr(\mS)\lambda+\det(\mS)=0$. Les ranger : $\lambda_1\ge\lambda_2\ge\dots\ge0$.
+  \item \textbf{Singular values} : $\sigma_i=\sqrt{\lambda_i}$. \textbf{Construire $\mSigma$} : taille $m\times n$, les
+  $\sigma_i$ sur la diagonale dans l'ordre décroissant, des zéros ailleurs (on garde les $\sigma_i$ nulles).
+  \item \textbf{Vecteurs $\vv_i$} : résoudre $(\mS-\lambda_i\mI)\vv=\vzero$ puis \textbf{normaliser} ($\norm{\vv_i}=1$).
+  Raccourci $2\times2$ : si $\mS=\sm{a&b\\b&d}$ avec $b\neq0$, prendre $\sm{b\\\lambda_i-a}$ et diviser par sa norme.
+  $\mV=\pmat{\vv_1&\cdots&\vv_n}$. Contrôle : $\vv_1\perp\vv_2$.
+  \item \textbf{Vecteurs $\vu_i$} : pour chaque $\sigma_i\neq0$, $\vu_i=\mA\vv_i/\sigma_i$ (ils sortent orthonormaux).
+  \item \textbf{Si $\sigma_i=0$, ou s'il manque des colonnes à $\mU$} ($m>\rk\mA$) : la formule ne s'applique pas
+  (division par $0$). On \textbf{complète} $\mU$ par des vecteurs de norme 1 orthogonaux aux $\vu_i$ déjà trouvés. Dans
+  $\R^2$ : si $\vu_1=\sm{a\\b}$, prendre $\vu_2=\sm{-b\\a}$. Dans $\R^3$ : résoudre $\mA^\T\vu=\vzero$ (c'est-à-dire
+  $\vu$ orthogonal aux colonnes de $\mA$), puis normaliser.
+  \item \textbf{Conclure et vérifier} : $\mA=\mU\mSigma\mV^\T$ avec $\mU=\pmat{\vu_1&\cdots&\vu_m}$ ; contrôler
+  $\mA\vv_i=\sigma_i\vu_i$ ou refaire le produit ; contrôles rapides de \ref{C2:astuce}.
+\end{enumerate}
+Chaque $\vv_i$ est défini au signe près : changer $\vv_i$ en $-\vv_i$ change $\vu_i$ en $-\vu_i$ et la décomposition reste
+juste. Ne jamais choisir le signe de $\vu_i$ indépendamment de celui de $\vv_i$.
+\end{methode}
+
+\begin{exemple}[SVD $2\times2$, valeurs exactes]\label{C2:ex-svd}
+$\mA=\sm{2&2\\-1&1}$.
+\begin{enumerate}
+  \item $\mS=\mA^\T\mA=\sm{5&3\\3&5}$.\quad 2.~$\lambda^2-10\lambda+16=0$ : $\lambda_1=8$, $\lambda_2=2$.
+  \setcounter{enumi}{2}
+  \item $\sigma_1=\sqrt8=2\sqrt2$, $\sigma_2=\sqrt2$, et $\mSigma=\sm{2\sqrt2&0\\0&\sqrt2}$.
+  \item $\lambda_1=8$ : $-3x+3y=0$, $\vv_1=\frac1{\sqrt2}\sm{1\\1}$.\quad $\lambda_2=2$ : $3x+3y=0$, $\vv_2=\frac1{\sqrt2}\sm{1\\-1}$.
+  \item $\vu_1=\dfrac{\mA\vv_1}{\sigma_1}=\dfrac1{2\sqrt2}\cdot\dfrac1{\sqrt2}\sm{4\\0}=\sm{1\\0}$,\qquad
+  $\vu_2=\dfrac{\mA\vv_2}{\sigma_2}=\dfrac1{\sqrt2}\cdot\dfrac1{\sqrt2}\sm{0\\-2}=\sm{0\\-1}$.
+\end{enumerate}
+\[\mA=\underbrace{\pmat{1&0\\0&-1}}_{\mU}\ \underbrace{\pmat{2\sqrt2&0\\0&\sqrt2}}_{\mSigma}\ \underbrace{\frac1{\sqrt2}\pmat{1&1\\1&-1}}_{\mV^\T}
+\qquad\begin{array}{l}\text{Contrôles : }\sigma_1\sigma_2=4=\abs{\det\mA},\\[2pt]\sigma_1^2+\sigma_2^2=10=2^2+2^2+(-1)^2+1^2.\end{array}\]
+\end{exemple}
+
+\begin{exemple}[SVD $2\times2$ à la calculatrice, valeurs arrondies]\label{C2:ex-svd-calc}
+$\mA=\sm{2&1\\0&1}$.
+\begin{enumerate}
+  \item $\mS=\sm{4&2\\2&2}$.\quad 2.~$\lambda^2-6\lambda+4=0$ : $\lambda=3\pm\sqrt5$, soit $\lambda_1\approx5{,}236$ et $\lambda_2\approx0{,}764$.
+  \setcounter{enumi}{2}
+  \item $\sigma_1\approx2{,}288$, $\sigma_2\approx0{,}874$, et $\mSigma\approx\sm{2{,}288&0\\0&0{,}874}$.
+  \item Raccourci $\sm{b\\\lambda-a}=\sm{2\\\lambda-4}$ : $\sm{2\\1{,}236}$ de norme $2{,}351$, donc
+  $\vv_1\approx\sm{0{,}851\\0{,}526}$ ; $\sm{2\\-3{,}236}$ de norme $3{,}804$, donc $\vv_2\approx\sm{0{,}526\\-0{,}851}$.
+  \item $\vu_1=\dfrac{\mA\vv_1}{\sigma_1}\approx\dfrac1{2{,}288}\sm{2{,}227\\0{,}526}\approx\sm{0{,}973\\0{,}230}$,\qquad
+  $\vu_2=\dfrac{\mA\vv_2}{\sigma_2}\approx\dfrac1{0{,}874}\sm{0{,}201\\-0{,}851}\approx\sm{0{,}230\\-0{,}973}$.
+\end{enumerate}
+Contrôles : $\sigma_1\sigma_2\approx2{,}000=\abs{\det\mA}$ ; $\sigma_1^2+\sigma_2^2=6=4+1+0+1$. Garder 4 chiffres en cours de calcul.
+\end{exemple}
+
+\begin{exemple}[Matrice de rang 1 : une singular value nulle]\label{C2:ex-rang1}
+$\mA=\sm{1&2\\3&6}$ (seconde colonne $=2\times$ la première, donc $\rk\mA=1$).
+$\mS=\sm{10&20\\20&40}$, $\lambda^2-50\lambda=0$ : $\lambda_1=50$, $\lambda_2=0$, donc
+$\sigma_1=\sqrt{50}=5\sqrt2\approx7{,}07$, $\sigma_2=0$ et $\mSigma=\sm{5\sqrt2&0\\0&0}$.
+$\vv_1=\frac1{\sqrt5}\sm{1\\2}$ ; $\vv_2=\frac1{\sqrt5}\sm{2\\-1}$ (eigenvalue $0$ : $\vv_2\in\ker\mA$).
+$\vu_1=\mA\vv_1/\sigma_1=\frac1{5\sqrt2\,\sqrt5}\sm{5\\15}=\frac1{\sqrt{10}}\sm{1\\3}$.
+Comme $\sigma_2=0$, on complète : $\vu_2=\frac1{\sqrt{10}}\sm{-3\\1}$, orthogonal à $\vu_1$ et de norme 1.
+Une seule singular value non nulle : on retrouve $\rk\mA=1$ (\ref{C2:compact}), et $\mA=\sigma_1\vu_1\vv_1^\T$.
+\end{exemple}
+
+\begin{exemple}[Matrice $3\times2$, slides 28--29]\label{C2:ex-slide}
+$\mA=\sm{2&0\\0&1\\1&1}$ : $\mA^\T\mA=\sm{5&1\\1&2}$, $\lambda_{1,2}=\frac{7\pm\sqrt{13}}2\approx5{,}30$ et $1{,}70$, donc
+$\sigma_1\approx2{,}30$, $\sigma_2\approx1{,}30$ ; $\vv_1\approx\sm{-0{,}96\\-0{,}29}$, $\vv_2\approx\sm{0{,}29\\-0{,}96}$ ;
+$\vu_1=\frac{\mA\vv_1}{\sigma_1}\approx\sm{-0{,}83\\-0{,}13\\-0{,}54}$, $\vu_2=\frac{\mA\vv_2}{\sigma_2}\approx\sm{0{,}44\\-0{,}73\\-0{,}51}$.
+Il manque une colonne à $\mU$ ($m=3>\rk\mA=2$) : $\vu_3=\frac13\sm{-1\\-2\\2}$, solution normalisée de $\mA^\T\vu=\vzero$
+($2x+z=0$, $y+z=0$), complète $\mU$ en une base orthonormale de $\R^3$ ; sa « propre » singular value est $0$. Au final
+$\mU\in\R^{3\times3}$, $\mSigma\approx\sm{2{,}30&0\\0&1{,}30\\0&0}\in\R^{3\times2}$, $\mV\in\R^{2\times2}$.
+
+% À VÉRIFIER : slide 28 affiche v1 ≈ (-0.96, 0.29) et v2 ≈ (-0.29, -0.96). Ce sont les LIGNES de V (colonnes de V^T),
+% pas des eigenvectors de A^T A = [[5,1],[1,2]] : S(-0.96, 0.29)^T = (-4.51, -0.38)^T. Les colonnes cohérentes avec
+% u1, u2 de la slide 29 (u_i = A v_i / sigma_i) sont v1 ≈ (-0.96, -0.29), v2 ≈ (0.29, -0.96). Vérifié sur le PDF (p. 28)
+% et avec NumPy.
+\emph{Remarque sur l'énoncé.} La slide 28 affiche $\vv_1\approx\sm{-0{,}96\\0{,}29}$ et $\vv_2\approx\sm{-0{,}29\\-0{,}96}$ :
+ce sont les \emph{lignes} de $\mV$, pas ses colonnes, et pas des eigenvectors de $\mA^\T\mA$
+($\mA^\T\mA\sm{-0{,}96\\0{,}29}=\sm{-4{,}51\\-0{,}38}$, non colinéaire). Les $\vv_i$ ci-dessus sont ceux qui redonnent
+les $\vu_1,\vu_2$ de la slide 29.
+\end{exemple}
+
+\begin{horscours}[Contrôles rapides à la calculatrice]\label{C2:astuce}
+Absents des slides ; ils découlent de \ref{C2:dettr} et \ref{C2:carac} appliqués à $\mA^\T\mA$.
+\begin{itemize}
+  \item Toute matrice : $\sum_i\sigma_i^2=\tr(\mA^\T\mA)=\sum_{i,j}a_{ij}^2$ (somme des carrés de tous les coefficients).
+  \item Matrice $2\times2$ : $\sigma_1\sigma_2=\abs{\det\mA}$, car $\lambda_1\lambda_2=\det(\mA^\T\mA)=(\det\mA)^2$. Donc, sans
+  même écrire $\mA^\T\mA$ : avec $T=\sum a_{ij}^2$ et $\Delta=(\det\mA)^2$, $\lambda_{1,2}=\frac12\bigl(T\pm\sqrt{T^2-4\Delta}\bigr)$.
+  \item $\mA^\T\mA$ et $\mA\mA^\T$ ont les mêmes eigenvalues non nulles : pour les $\sigma_i$, diagonaliser la plus petite.
+  \item Si $\mA$ est symétrique, $\sigma_i=\abs{\lambda_i(\mA)}$ ; sinon les $\sigma_i$ ne sont \textbf{pas} les eigenvalues de $\mA$.
+\end{itemize}
+\end{horscours}
+
+\begin{proposition}[Compact SVD et rank, slide 30]\label{C2:compact}
+Si $\rk(\mA)=r$, exactement $r$ singular values sont non nulles : $\rk(\mA)=\#\{i:\sigma_i>0\}$.
+La \emph{compact SVD} ne garde que ces composantes : $\mA=\mU_r\mSigma_r\mV_r^\T$ avec $\mU_r\in\R^{m\times r}$
+($r$ premières colonnes de $\mU$), $\mSigma_r=\diag(\sigma_1,\dots,\sigma_r)\in\R^{r\times r}$, $\mV_r^\T\in\R^{r\times n}$.
+\end{proposition}
+
+\begin{remarque}[Eigendecomposition ou SVD, slide 31]\label{C2:comparaison}\leavevmode\par
+{\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+ & Eigendecomposition $\mA=\mP\mD\mP^{-1}$ & SVD $\mA=\mU\mSigma\mV^\T$\\\midrule
+Matrice & carrée & carrée ou rectangulaire\\
+Existence & seulement si diagonalisable & toujours\\
+Bases & en général une seule eigenbasis & deux bases orthonormales (entrée, sortie)\\
+Facteurs d'échelle & eigenvalues, parfois négatives ou complexes & singular values, réelles et $\ge0$\\\bottomrule
+\end{tabularx}}
+\end{remarque}
+
+\section*{5. Truncated SVD et low-rank approximation}
+
+\begin{definition}[Somme de matrices de rang 1 et truncated SVD, slides 32--33]\label{C2:tronquee}
+La compact SVD se développe en une somme de $r$ matrices de rang 1 (\emph{outer products} $\vu_i\vv_i^\T$, colonne
+$\times$ ligne), classées par importance ; la \emph{truncated SVD} ne garde que les $k<r$ premières :
+\[\mA=\sum_{i=1}^r\sigma_i\,\vu_i\vv_i^\T,\qquad\hA_k=\sum_{i=1}^k\sigma_i\,\vu_i\vv_i^\T=\mU_k\mSigma_k\mV_k^\T,\qquad\rk(\hA_k)\le k.\]
+\end{definition}
+
+\begin{theoreme}[Optimalité de la truncated SVD, slide 34]\label{C2:eckart}
+Parmi toutes les matrices de rang $\le k$, $\hA_k$ est une meilleure approximation de $\mA$ en \emph{spectral norm} :
+\[\hA_k=\argmin_{\rk(\mB)\le k}\norm{\mA-\mB}_2,\qquad\norm{\mA-\hA_k}_2=\sigma_{k+1}.\]
+La première singular value négligée mesure la pire erreur d'étirement restante. Standard :
+$\norm{\bm{M}}_2=\max_{\norm\vx=1}\norm{\bm{M}\vx}=\sigma_1(\bm{M})$ (théorème d'Eckart--Young, nom absent des slides).
+\end{theoreme}
+
+\begin{exemple}[Meilleure approximation de rang 1]\label{C2:ex-rank1}
+Pour $\mA=\sm{2&2\\-1&1}$ (exemple \ref{C2:ex-svd}) :
+$\hA_1=\sigma_1\vu_1\vv_1^\T=\sm{2&2\\0&0}$ et $\mA-\hA_1=\sm{0&0\\-1&1}=\sigma_2\vu_2\vv_2^\T$. Erreur :
+$\norm{\mA-\hA_1}_2=\sigma_2=\sqrt2\approx1{,}41$. On a gardé le mode dominant et perdu le second.
+\end{exemple}
+
+\pagebreak
+\begin{remarque}[Ce qu'une low-rank approximation garde et perd, slides 33--37]\label{C2:garde-perd}\leavevmode
+\begin{itemize}
+  \item \textbf{Garde} : les $k$ plus grandes singular values et leurs directions $\vu_i,\vv_i$ : la structure
+  dominante (directions de variation les plus fortes), une représentation latente compacte de $\mA$.
+  \item \textbf{Perd} : les composantes $\sigma_i\vu_i\vv_i^\T$, $i>k$, aux petites singular values (détails fins, bruit). Perte définitive, égale à
+  $\sigma_{k+1}$ en spectral norm ; le rank tombe à $k$ au plus.
+  \item \textbf{Stockage} (image compression, slide 35) : $\mU_k,\mSigma_k,\mV_k$, soit $k(m+n+1)$ nombres au lieu de
+  $mn$. Petit $k$ : forte compression, perte visible ; grand $k$ : meilleure reconstruction, plus de stockage.
+  \item \emph{Hors cours} : part d'« énergie » gardée $=\sum_{i\le k}\sigma_i^2\big/\sum_i\sigma_i^2$ (exemple \ref{C2:ex-rank1} : $8/10=80\,\%$).
+\end{itemize}
+\end{remarque}
+
+\section*{6. Lien avec la PCA}
+
+\begin{proposition}[PCA par la SVD, slides 38--39]\label{C2:pca}
+Soit $\mX\in\R^{m\times n}$ dont les \textbf{lignes} sont $m$ échantillons \textbf{centrés}, et $\mX=\mU\mSigma\mV^\T$.
+Les colonnes de $\mV$ sont les \emph{principal directions} de l'espace des features, et les données projetées sur les $k$
+premières sont
+\[\bm{Z}_k=\mX\mV_k=\mU_k\mSigma_k\in\R^{m\times k}\qquad(\text{car }\mX\vv_i=\sigma_i\vu_i).\]
+La PCA est donc une projection sur le sous-espace des right singular vectors dominants (les $\vv_i$ sont les
+eigenvectors de la matrice de covariance, proportionnelle à $\mX^\T\mX$ : standard, voir C8).
+\end{proposition}
+
+\section*{7. Questions de révision (Quick Check, slide 41)}
+
+\begin{enumerate}
+  \item \textbf{What does $\mA\vx=\lambda\vx$ say geometrically?} La direction de $\vx$ est conservée par $\mA$ : le
+  vecteur est seulement étiré, contracté, retourné ($\lambda<0$) ou écrasé ($\lambda=0$), d'un facteur $\lambda$ (\ref{C2:eigen}).
+  \item \textbf{Why is a diagonal matrix easier to work with?} Chaque coordonnée est multipliée indépendamment des
+  autres ; puissances et inverse sont immédiats : $\mD^k=\diag(d_i^k)$, $\mD^{-1}=\diag(1/d_i)$.
+  \item \textbf{Why can SVD be applied to a rectangular matrix while eigendecomposition cannot?} $\mA\vx=\lambda\vx$
+  exige entrée et sortie dans le même espace (matrice carrée) et assez d'eigenvectors indépendants. La SVD prend deux
+  bases orthonormales, $\mV$ dans $\R^n$ et $\mU$ dans $\R^m$, tirées de $\mA^\T\mA$ et $\mA\mA^\T$, toujours symétriques (\ref{C2:ata}, \ref{C2:svd}).
+  \item \textbf{What does the number of nonzero singular values tell us?} Le rank de $\mA$ : la dimension de l'image,
+  le nombre de modes indépendants de la transformation (\ref{C2:compact}).
+  \item \textbf{What information is lost when we keep only the first $k$ singular values?} Les composantes
+  $\sigma_i\vu_i\vv_i^\T$, $i>k$ : motifs faibles (détails, bruit) ; erreur $\sigma_{k+1}$ en spectral norm (\ref{C2:eckart}, \ref{C2:garde-perd}).
+\end{enumerate}
+
+\begin{piege}
+\begin{itemize}
+  \item $\sigma_i=\sqrt{\lambda_i(\mA^\T\mA)}$ : ne pas oublier la racine, et ne pas prendre les eigenvalues de $\mA$.
+  \item $\mSigma$ a la taille de $\mA$, dans l'ordre $\sigma_1\ge\sigma_2\ge\cdots$ ; les colonnes de $\mU$ et $\mV$ suivent
+  le même ordre. En rang 1, $\mSigma=\sm{\sigma_1&0\\0&0}$ : on garde le zéro.
+  \item Normaliser $\vv_i$ \emph{avant} de calculer $\vu_i=\mA\vv_i/\sigma_i$ ; si $\sigma_i=0$, compléter au lieu de diviser.
+  \item La décomposition s'écrit avec $\mV^\T$ : les $\vv_i$ sont les colonnes de $\mV$, donc les lignes de $\mV^\T$.
+  \item $\mA=\mP\mD\mP^\T$ seulement si $\mP$ est orthogonale (eigenvectors \emph{normalisés} d'une matrice symétrique) ;
+  sinon il faut $\mP^{-1}$. Même ordre pour les colonnes de $\mP$ et la diagonale de $\mD$.
+  \item Une eigenvalue peut valoir $0$, pas un eigenvector. Eigendecomposition : pas toujours ; SVD : toujours.
+\end{itemize}
+\end{piege}
+
+\begin{liens}
+\begin{itemize}
+  \item \textbf{C1} : $\rk\mA$ = nombre de $\sigma_i>0$. Standard : les $\vv_i$ avec $\sigma_i=0$ engendrent $\ker\mA$,
+  les $\vu_i$ avec $\sigma_i>0$ engendrent $\Ima\mA$ (exemple \ref{C2:ex-rang1}).
+  \item \textbf{C5} : une matrice de covariance est symétrique positive semidefinite : spectral theorem (\ref{C2:spectral}).
+  \item \textbf{C6} : distribution stationnaire = eigenvector pour l'eigenvalue 1. \textbf{C8} : PCA (\ref{C2:pca}) comme encoder--decoder.
+\end{itemize}
+\end{liens}
+
+\end{document}

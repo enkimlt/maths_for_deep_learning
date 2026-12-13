@@ -1,0 +1,397 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+\usepackage{tikz}
+
+% ---------- Macros locales au corrigé --------------------------
+\newtcolorbox{resultat}{enhanced,breakable,sharp corners,boxrule=0.5pt,colback=white,colframe=black,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newcommand{\question}[2]{\par\medskip\noindent\textbf{\ifx\relax#1\relax Question.\else Question~#1.\fi}~\textit{#2}\par\smallskip}
+\providecommand{\ve}{\bm{e}}
+\providecommand{\vr}{\bm{r}}
+\providecommand{\vp}{\bm{p}}
+\providecommand{\mR}{\bm{R}}
+\providecommand{\mH}{\bm{H}}
+\providecommand{\mM}{\bm{M}}
+\newcommand{\bmat}[1]{\begin{bmatrix}#1\end{bmatrix}}
+
+\begin{document}
+\fiche{TD1c}{Corrigé du TD1}{Vectors, matrices, geometry and tensors}
+
+\textit{À lire après avoir cherché. Énoncé : \texttt{exercices/TD1.pdf}. Renvois : « C1.24 » = fiche C1, énoncé n°24 ; « M3 » =
+méthode M3 de la fiche C1. Les valeurs approchées sont arrondies à 3 ou 4 chiffres significatifs.}
+
+% =================================================================
+\begin{exo}[Vector geometry]
+On a $\vx=\bmat{1\\2}$ et $\vy=\bmat{-1\\-1}$.
+
+\question{a}{Calculer $\norm{\vx}_2$, $\norm{\vy}_2$ et la distance euclidienne $d(\vx,\vy)$.}
+
+La norme euclidienne est $\norm{\vx}_2=\sqrt{\vx^\T\vx}=\sqrt{x_1^2+x_2^2}$ (C1.22), et la distance euclidienne est
+$d(\vx,\vy)=\norm{\vx-\vy}_2$ (C1.23).
+\begin{align*}
+\norm{\vx}_2&=\sqrt{1^2+2^2}=\sqrt5\approx2{,}236,\\
+\norm{\vy}_2&=\sqrt{(-1)^2+(-1)^2}=\sqrt2\approx1{,}414,\\
+\vx-\vy&=\bmat{1-(-1)\\2-(-1)}=\bmat{2\\3},\\
+d(\vx,\vy)&=\sqrt{2^2+3^2}=\sqrt{13}\approx3{,}606.
+\end{align*}
+\begin{resultat}
+$\norm{\vx}_2=\sqrt5\approx2{,}236$,\quad$\norm{\vy}_2=\sqrt2\approx1{,}414$,\quad$d(\vx,\vy)=\sqrt{13}\approx3{,}606$.
+\end{resultat}
+
+\question{b}{Calculer le dot product $\vx^\T\vy$.}
+
+Par définition (C1.22), $\vx^\T\vy=x_1y_1+x_2y_2$ :
+\[\vx^\T\vy=1\times(-1)+2\times(-1)=-3.\]
+\begin{resultat}
+$\vx^\T\vy=-3$.
+\end{resultat}
+
+\question{c}{Calculer l'angle $\theta\in[0,\pi]$ entre $\vx$ et $\vy$.}
+
+Les deux vecteurs sont non nuls, donc l'angle est défini par (C1.24)
+\[\cos\theta=\frac{\vx^\T\vy}{\norm{\vx}_2\,\norm{\vy}_2}.\]
+\begin{align*}
+\cos\theta&=\frac{-3}{\sqrt5\,\sqrt2}=-\frac{3}{\sqrt{10}}\approx-0{,}9487,\\
+\theta&=\arccos\Bigl(-\frac{3}{\sqrt{10}}\Bigr)\approx2{,}820\ \text{rad}\approx161{,}6^\circ.
+\end{align*}
+\begin{resultat}
+$\cos\theta=-\dfrac{3}{\sqrt{10}}\approx-0{,}9487$, donc $\theta\approx2{,}820$~rad $\approx161{,}6^\circ$.
+\end{resultat}
+
+\question{d}{Les deux vecteurs sont-ils orthogonaux ? Que dit géométriquement le signe de $\vx^\T\vy$ ?}
+
+Deux vecteurs sont orthogonaux si et seulement si leur dot product est nul (C1.24). Ici $\vx^\T\vy=-3\neq0$ : $\vx$ et $\vy$ ne sont
+pas orthogonaux.
+
+Comme $\vx^\T\vy=\norm{\vx}_2\norm{\vy}_2\cos\theta$ avec des normes strictement positives, le signe de $\vx^\T\vy$ est celui de
+$\cos\theta$ :
+\begin{itemize}
+  \item $\vx^\T\vy>0$ : angle aigu ($\theta<\pi/2$), les vecteurs pointent globalement dans le même sens ;
+  \item $\vx^\T\vy=0$ : angle droit, vecteurs orthogonaux ;
+  \item $\vx^\T\vy<0$ : angle obtus ($\theta>\pi/2$), les vecteurs pointent globalement en sens opposés.
+\end{itemize}
+\begin{resultat}
+$\vx$ et $\vy$ ne sont pas orthogonaux. Le signe négatif de $\vx^\T\vy$ indique un angle obtus ($\theta\approx161{,}6^\circ>90^\circ$) :
+$\vy$ pointe presque à l'opposé de $\vx$.
+\end{resultat}
+\end{exo}
+
+% =================================================================
+\begin{exo}[Subspaces and linear independence]
+\question{a}{Pour quelles valeurs de $\gamma$ l'ensemble $U_\gamma=\{(x_1,x_2,x_3)\in\R^3\mid x_1-2x_2+3x_3=\gamma\}$ est-il un
+sous-espace vectoriel de $\R^3$ ?}
+
+Un sous-espace vectoriel contient nécessairement le vecteur nul (C1.31). Or, pour $\vx=\vzero$,
+\[x_1-2x_2+3x_3=0-0+0=0.\]
+Donc $\vzero\in U_\gamma$ si et seulement si $\gamma=0$.
+
+\emph{Cas $\gamma\neq0$.} $\vzero\notin U_\gamma$, donc $U_\gamma$ n'est pas un sous-espace vectoriel.
+
+\emph{Cas $\gamma=0$.} Posons $\mA=\bmat{1&-2&3}\in\R^{1\times3}$. Alors
+\[U_0=\{\vx\in\R^3:\mA\vx=0\}=\ker(\Phi),\qquad\text{où }\Phi(\vx)=\mA\vx.\]
+Le kernel d'un linear mapping est un sous-espace vectoriel de l'espace de départ (C1.18). Donc $U_0$ est un sous-espace vectoriel
+de $\R^3$. On le vérifie directement : pour $\vx,\vy\in U_0$ et $\lambda\in\R$,
+\[\mA(\vx+\vy)=\mA\vx+\mA\vy=0,\qquad\mA(\lambda\vx)=\lambda\,\mA\vx=0.\]
+\begin{resultat}
+$U_\gamma$ est un sous-espace vectoriel de $\R^3$ si et seulement si $\gamma=0$. Pour $\gamma\neq0$, c'est un plan affine qui ne passe
+pas par l'origine. $U_0$ est un plan passant par l'origine : $\rk(\mA)=1$, donc $\dim U_0=3-1=2$ (rank--nullity, C1.19).
+\end{resultat}
+
+\question{b}{La famille $\{\vx_1,\vx_2,\vx_3\}$, avec $\vx_1=(2,-1,3)^\T$, $\vx_2=(1,1,-2)^\T$, $\vx_3=(3,-3,8)^\T$, est-elle
+linéairement indépendante ? Sinon, donner une relation linéaire explicite.}
+
+La famille est linéairement indépendante si et seulement si
+$\lambda_1\vx_1+\lambda_2\vx_2+\lambda_3\vx_3=\vzero$ impose $\lambda_1=\lambda_2=\lambda_3=0$ (C1.15). Cette équation est le système
+homogène de matrice $[\vx_1\ \vx_2\ \vx_3]$, que l'on échelonne (méthode M1) :
+\begin{align*}
+\bmat{2&1&3\\-1&1&-3\\3&-2&8}
+&\longrightarrow\bmat{2&1&3\\0&3&-3\\0&-7&7}&&(\rho_2\leftarrow2\rho_2+\rho_1,\ \rho_3\leftarrow2\rho_3-3\rho_1)\\
+&\longrightarrow\bmat{2&1&3\\0&3&-3\\0&0&0}&&(\rho_3\leftarrow3\rho_3+7\rho_2).
+\end{align*}
+Il n'y a que deux pivots : le rank vaut $2<3$, et $\lambda_3$ est une free variable. Le système a donc des solutions non nulles :
+la famille est linéairement dépendante.
+
+Pour obtenir une relation, on remonte :
+\begin{align*}
+3\lambda_2-3\lambda_3&=0&&\Longrightarrow\quad\lambda_2=\lambda_3,\\
+2\lambda_1+\lambda_2+3\lambda_3&=0&&\Longrightarrow\quad\lambda_1=-2\lambda_3.
+\end{align*}
+Avec $\lambda_3=-1$ : $(\lambda_1,\lambda_2,\lambda_3)=(2,-1,-1)$. Vérification :
+\[2\vx_1-\vx_2=\bmat{4-1\\-2-1\\6+2}=\bmat{3\\-3\\8}=\vx_3.\]
+\begin{resultat}
+La famille est linéairement \textbf{dépendante} (rank $2$) : $2\vx_1-\vx_2-\vx_3=\vzero$, c'est-à-dire $\vx_3=2\vx_1-\vx_2$.
+\end{resultat}
+\end{exo}
+
+% =================================================================
+\begin{exo}[Matrices as geometric transformations]
+On a $\mA=\bmat{2&0\\0&1}$, $\mB=\bmat{1&1\\0&1}$, $\mC=\bmat{-1&0\\0&1}$, et $\ve_1=\bmat{1\\0}$, $\ve_2=\bmat{0\\1}$, $\vp=\bmat{1\\1}$.
+
+\question{a}{Calculer les images de $\ve_1$, $\ve_2$ et $\vp$ par chacune des trois matrices.}
+
+Pour une matrice $\mM$, $\mM\ve_1$ est sa première colonne et $\mM\ve_2$ sa seconde colonne (C1.6). Comme $\vp=\ve_1+\ve_2$, la
+linéarité donne $\mM\vp=\mM\ve_1+\mM\ve_2$, la somme des deux colonnes.
+\begin{align*}
+\mA\ve_1&=\bmat{2\\0},&\mA\ve_2&=\bmat{0\\1},&\mA\vp&=\bmat{2\\0}+\bmat{0\\1}=\bmat{2\\1},\\
+\mB\ve_1&=\bmat{1\\0},&\mB\ve_2&=\bmat{1\\1},&\mB\vp&=\bmat{1\\0}+\bmat{1\\1}=\bmat{2\\1},\\
+\mC\ve_1&=\bmat{-1\\0},&\mC\ve_2&=\bmat{0\\1},&\mC\vp&=\bmat{-1\\0}+\bmat{0\\1}=\bmat{-1\\1}.
+\end{align*}
+\begin{resultat}
+$\mA$ : $\ve_1\mapsto(2,0)$, $\ve_2\mapsto(0,1)$, $\vp\mapsto(2,1)$.\quad
+$\mB$ : $\ve_1\mapsto(1,0)$, $\ve_2\mapsto(1,1)$, $\vp\mapsto(2,1)$.\quad
+$\mC$ : $\ve_1\mapsto(-1,0)$, $\ve_2\mapsto(0,1)$, $\vp\mapsto(-1,1)$.
+\end{resultat}
+
+\question{b}{Décrire géométriquement l'action de $\mA$, $\mB$ et $\mC$.}
+
+On lit l'action sur un point quelconque $(x_1,x_2)$ (C1.8) :
+\begin{align*}
+\mA\bmat{x_1\\x_2}&=\bmat{2x_1\\x_2},&\mB\bmat{x_1\\x_2}&=\bmat{x_1+x_2\\x_2},&\mC\bmat{x_1\\x_2}&=\bmat{-x_1\\x_2}.
+\end{align*}
+\begin{resultat}
+\begin{itemize}
+  \item $\mA$ est un \textbf{scaling} : elle étire le plan d'un facteur $2$ le long de l'axe $x_1$ et ne touche pas à $x_2$.
+  \item $\mB$ est un \textbf{shear} (cisaillement) horizontal : chaque point glisse horizontalement de sa hauteur $x_2$ ; l'axe
+  $x_1$ est fixe.
+  \item $\mC$ est une \textbf{reflection} : symétrie par rapport à l'axe $x_2$ (le signe de $x_1$ change).
+\end{itemize}
+\end{resultat}
+
+\question{c}{Le carré unité a pour sommets $(0,0)$, $(1,0)$, $(1,1)$, $(0,1)$. Donner les quatre sommets après application de $\mB$.}
+
+On applique $\mB\,(x_1,x_2)^\T=(x_1+x_2,\ x_2)^\T$ à chaque sommet :
+\[(0,0)\mapsto(0,0),\qquad(1,0)\mapsto(1,0),\qquad(1,1)\mapsto(2,1),\qquad(0,1)\mapsto(1,1).\]
+\begin{resultat}
+Les sommets deviennent $(0,0)$, $(1,0)$, $(2,1)$, $(1,1)$ : le carré devient un parallélogramme, le côté du bas reste fixe et le
+côté du haut glisse de $1$ vers la droite.
+\end{resultat}
+
+\question{d}{Quelle transformation conserve les longueurs euclidiennes ? Laquelle conserve les aires ?}
+
+\emph{Remarque sur l'énoncé.} La seconde question est au singulier (« Which one preserves area? »), mais deux des trois
+transformations conservent les aires, comme le montre le calcul ci-dessous.
+% À VÉRIFIER : TD1 ex. 3d, question au singulier alors que B et C conservent toutes deux les aires. Vérifié sur le PDF.
+
+\emph{Longueurs.} Une transformation conserve les longueurs si $\norm{\mM\vx}_2=\norm{\vx}_2$ pour tout $\vx$.
+\begin{itemize}
+  \item $\mA$ : $\norm{\mA\ve_1}_2=\norm{(2,0)}_2=2\neq1=\norm{\ve_1}_2$. Non.
+  \item $\mB$ : $\norm{\mB\ve_2}_2=\norm{(1,1)}_2=\sqrt2\neq1=\norm{\ve_2}_2$. Non.
+  \item $\mC$ : pour tout $\vx$, $\norm{\mC\vx}_2^2=(-x_1)^2+x_2^2=x_1^2+x_2^2=\norm{\vx}_2^2$. Oui.
+\end{itemize}
+
+\emph{Aires.} On compare l'aire du carré unité (aire $1$) à celle de son image.
+\begin{itemize}
+  \item $\mA$ : l'image est le rectangle de sommets $(0,0)$, $(2,0)$, $(2,1)$, $(0,1)$, d'aire $2\times1=2$. Non.
+  \item $\mB$ : l'image est le parallélogramme de la question c, de base $1$ et de hauteur $1$, d'aire $1\times1=1$. Oui.
+  \item $\mC$ : l'image est le carré de sommets $(0,0)$, $(-1,0)$, $(-1,1)$, $(0,1)$, d'aire $1$. Oui.
+\end{itemize}
+Résultat standard (hors Lecture~1, voir C2) : une matrice $2\times2$ multiplie toutes les aires par $\abs{\det\mM}$. Ici
+$\det\mA=2$, $\det\mB=1$, $\det\mC=-1$, ce qui confirme le calcul pour toute figure.
+\begin{resultat}
+\textbf{Longueurs} : seule $\mC$ (reflection) les conserve. \textbf{Aires} : $\mB$ (shear) et $\mC$ les conservent ; $\mA$ les double.
+Le shear $\mB$ est le cas intéressant : il conserve les aires sans conserver les longueurs.
+\end{resultat}
+\end{exo}
+
+% =================================================================
+\begin{exo}[Composition of transformations]
+On reprend $\mA=\bmat{2&0\\0&1}$ et $\mB=\bmat{1&1\\0&1}$, avec $\vx=\bmat{1\\2}$.
+
+\question{a}{Calculer $\mA\mB\vx$ et $\mB\mA\vx$.}
+
+On calcule de droite à gauche : $\mA\mB\vx=\mA(\mB\vx)$ et $\mB\mA\vx=\mB(\mA\vx)$ (C1.8).
+\begin{align*}
+\mB\vx&=\bmat{1\cdot1+1\cdot2\\0\cdot1+1\cdot2}=\bmat{3\\2},&\mA\mB\vx&=\mA\bmat{3\\2}=\bmat{2\cdot3\\2}=\bmat{6\\2},\\
+\mA\vx&=\bmat{2\cdot1\\2}=\bmat{2\\2},&\mB\mA\vx&=\mB\bmat{2\\2}=\bmat{2+2\\2}=\bmat{4\\2}.
+\end{align*}
+\begin{resultat}
+$\mA\mB\vx=\bmat{6\\2}$\quad et\quad$\mB\mA\vx=\bmat{4\\2}$.
+\end{resultat}
+
+\question{b}{Calculer les matrices $\mA\mB$ et $\mB\mA$.}
+
+Avec $c_{ij}=\sum_l a_{il}b_{lj}$ (C1.2) :
+\begin{align*}
+\mA\mB&=\bmat{2&0\\0&1}\bmat{1&1\\0&1}=\bmat{2\cdot1+0\cdot0&2\cdot1+0\cdot1\\0\cdot1+1\cdot0&0\cdot1+1\cdot1}=\bmat{2&2\\0&1},\\
+\mB\mA&=\bmat{1&1\\0&1}\bmat{2&0\\0&1}=\bmat{1\cdot2+1\cdot0&1\cdot0+1\cdot1\\0\cdot2+1\cdot0&0\cdot0+1\cdot1}=\bmat{2&1\\0&1}.
+\end{align*}
+Contrôle avec la question a : $(\mA\mB)\vx=(2+4,\ 2)^\T=(6,2)^\T$ et $(\mB\mA)\vx=(2+2,\ 2)^\T=(4,2)^\T$.
+\begin{resultat}
+$\mA\mB=\bmat{2&2\\0&1}$\quad et\quad$\mB\mA=\bmat{2&1\\0&1}$.
+\end{resultat}
+
+\question{c}{Les deux compositions sont-elles identiques ? Qu'est-ce que cela illustre ?}
+
+\begin{resultat}
+Non : $\mA\mB\neq\mB\mA$ (coefficient $(1,2)$ : $2$ contre $1$), et $\mA\mB\vx=(6,2)^\T\neq(4,2)^\T=\mB\mA\vx$.
+Le produit matriciel n'est \textbf{pas commutatif} : l'ordre dans lequel on compose deux transformations change le résultat.
+Ici, cisailler puis étirer ($\mA\mB$) étire aussi le décalage dû au shear ; étirer puis cisailler ($\mB\mA$) ne le fait pas.
+\end{resultat}
+
+\question{d}{Dans le produit $\mA\mB\vx$, quelle transformation est appliquée en premier ?}
+
+\begin{resultat}
+$\mA\mB\vx=\mA(\mB\vx)$ : c'est $\mB$ (le shear) qui est appliquée en premier, puis $\mA$ (le scaling). Un produit de matrices se
+lit de droite à gauche.
+\end{resultat}
+\end{exo}
+
+% =================================================================
+\begin{exo}[Orthogonal projection]
+On a $\vb=\bmat{1\\2\\2}$, $U=\spn(\vb)$ et $\vx=\bmat{1\\1\\1}$. On suit la méthode M3.
+
+\question{a}{Calculer la projection orthogonale $\pi_U(\vx)=\dfrac{\vb^\T\vx}{\vb^\T\vb}\,\vb$.}
+
+On calcule d'abord les deux nombres (C1.26) :
+\begin{align*}
+\vb^\T\vx&=1\cdot1+2\cdot1+2\cdot1=5,\\
+\vb^\T\vb&=1^2+2^2+2^2=9.
+\end{align*}
+Donc
+\[\pi_U(\vx)=\frac{\vb^\T\vx}{\vb^\T\vb}\,\vb=\frac59\bmat{1\\2\\2}=\frac19\bmat{5\\10\\10}.\]
+\begin{resultat}
+$\pi_U(\vx)=\dfrac59\,\vb=\dfrac19\bmat{5\\10\\10}\approx\bmat{0{,}5556\\1{,}111\\1{,}111}$.
+\end{resultat}
+
+\question{b}{Calculer le résidu $\vr=\vx-\pi_U(\vx)$.}
+
+\[\vr=\vx-\pi_U(\vx)=\frac19\bmat{9\\9\\9}-\frac19\bmat{5\\10\\10}=\frac19\bmat{4\\-1\\-1}.\]
+\begin{resultat}
+$\vr=\dfrac19\bmat{4\\-1\\-1}$.
+\end{resultat}
+
+\question{c}{Vérifier que $\vr$ est orthogonal à $\vb$.}
+
+Deux vecteurs sont orthogonaux si leur dot product est nul (C1.24) :
+\[\vb^\T\vr=\frac19\bigl(1\cdot4+2\cdot(-1)+2\cdot(-1)\bigr)=\frac19(4-2-2)=0.\]
+\begin{resultat}
+$\vb^\T\vr=0$ : le résidu est orthogonal à $\vb$, donc à toute la droite $U=\spn(\vb)$.
+\end{resultat}
+
+\question{d}{Calculer la distance $d(\vx,U)$.}
+
+$\pi_U(\vx)$ est le point de $U$ le plus proche de $\vx$ (C1.28). La distance de $\vx$ à $U$ est donc la norme du résidu :
+\begin{align*}
+d(\vx,U)&=\norm{\vx-\pi_U(\vx)}_2=\norm{\vr}_2\\
+&=\frac19\sqrt{4^2+(-1)^2+(-1)^2}\\
+&=\frac{\sqrt{18}}{9}=\frac{3\sqrt2}{9}=\frac{\sqrt2}{3}.
+\end{align*}
+\begin{resultat}
+$d(\vx,U)=\dfrac{\sqrt2}{3}\approx0{,}4714$.
+\end{resultat}
+
+\question{e}{Écrire la projection matrix $\mP=\dfrac{\vb\vb^\T}{\vb^\T\vb}$ et vérifier que $\mP\vx=\pi_U(\vx)$.}
+
+$\vb\vb^\T$ est la matrice $3\times3$ d'entrée $(i,j)$ égale à $b_ib_j$, et $\vb^\T\vb=9$ :
+\[\mP=\frac19\bmat{1\\2\\2}\bmat{1&2&2}=\frac19\bmat{1&2&2\\2&4&4\\2&4&4}.\]
+Vérification :
+\[\mP\vx=\frac19\bmat{1+2+2\\2+4+4\\2+4+4}=\frac19\bmat{5\\10\\10}=\pi_U(\vx).\]
+\begin{resultat}
+$\mP=\dfrac19\bmat{1&2&2\\2&4&4\\2&4&4}$\quad et\quad$\mP\vx=\dfrac19\bmat{5\\10\\10}=\pi_U(\vx)$.
+\end{resultat}
+\end{exo}
+
+% =================================================================
+\begin{exo}[NumPy practice: transformations and tensors]
+\emph{Remarque sur l'énoncé.} Le titre annonce des tenseurs, mais l'exercice ne comporte que les questions a et b ci-dessous. Le
+seul tenseur manipulé est le tableau \texttt{xy}, de shape $(7,2)$.
+% À VÉRIFIER : TD1 ex. 6, titre « transformations and tensors » sans question sur les tenseurs. Vérifié sur le PDF (2 pages).
+
+À l'examen on n'écrit pas de code : il faut savoir dire ce que fait chaque transformation et calculer à la main l'image d'un point.
+
+\question{a}{Créer le polygone \texttt{xy}.}
+
+\texttt{xy} est un tableau NumPy de shape $(7,2)$ : $7$ sommets, un par ligne, de coordonnées $(x,y)$ (C1.30). Les sommets sont
+$(0,0)$, $(2,3)$, $(1,3)$, $(3,6)$, $(5,3)$, $(4,3)$, $(6,0)$ : un trapèze surmonté d'un triangle, de pointe $(3,6)$.
+
+\question{b}{Appliquer $\mR(\theta)$ avec $\theta=30^\circ$, $\mS$ et $\mH$ à chaque point ; tracer le polygone et ses images.}
+
+\emph{Code.} Les points sont rangés en lignes : la ligne $\vp^\T$ doit devenir $(\mM\vp)^\T=\vp^\T\mM^\T$ (C1.4). On multiplie
+donc à droite par la transposée :
+\begin{verbatim}
+theta = np.deg2rad(30)
+R = np.array([[np.cos(theta), -np.sin(theta)],
+              [np.sin(theta),  np.cos(theta)]])
+S = np.array([[1.5, 0.0], [0.0, 0.5]])
+H = np.array([[1.0, 0.7], [0.0, 1.0]])
+xy_R, xy_S, xy_H = xy @ R.T, xy @ S.T, xy @ H.T
+\end{verbatim}
+Écrire \texttt{xy @ R} appliquerait $\mR^\T$, c'est-à-dire une rotation de $-30^\circ$.
+
+\emph{Ce que fait chaque transformation} (C1.8).
+\begin{itemize}
+  \item $\mR(30^\circ)=\bmat{\cos30^\circ&-\sin30^\circ\\\sin30^\circ&\cos30^\circ}\approx\bmat{0{,}8660&-0{,}5\\0{,}5&0{,}8660}$ :
+  \textbf{rotation} de $30^\circ$ autour de l'origine, dans le sens trigonométrique. La forme du polygone ne change pas (longueurs,
+  angles et aires conservés).
+  \item $\mS=\bmat{1{,}5&0\\0&0{,}5}$ : \textbf{scaling}. Les abscisses sont multipliées par $1{,}5$ et les ordonnées par $0{,}5$ : le
+  polygone est élargi et aplati.
+  \item $\mH=\bmat{1&0{,}7\\0&1}$ : \textbf{shear} horizontal. Chaque point glisse vers la droite de $0{,}7$ fois sa hauteur ; les
+  ordonnées ne changent pas et les points de l'axe des $x$ sont fixes : le polygone penche vers la droite.
+\end{itemize}
+
+\emph{Calcul à la main pour la pointe $\vp=(3,6)^\T$.} On écrit d'abord la formule, pour $\vp=(x,y)^\T$ :
+\[\mR(\theta)\vp=\bmat{x\cos\theta-y\sin\theta\\x\sin\theta+y\cos\theta},\qquad\mS\vp=\bmat{1{,}5\,x\\0{,}5\,y},\qquad\mH\vp=\bmat{x+0{,}7\,y\\y}.\]
+Avec $\cos30^\circ=\frac{\sqrt3}{2}\approx0{,}8660$ et $\sin30^\circ=0{,}5$ :
+\begin{align*}
+\mR\vp&\approx\bmat{3\times0{,}8660-6\times0{,}5\\3\times0{,}5+6\times0{,}8660}=\bmat{2{,}598-3\\1{,}5+5{,}196}=\bmat{-0{,}402\\6{,}696},\\
+\mS\vp&=\bmat{1{,}5\times3\\0{,}5\times6}=\bmat{4{,}5\\3},\\
+\mH\vp&=\bmat{3+0{,}7\times6\\6}=\bmat{7{,}2\\6}.
+\end{align*}
+Contrôle de la rotation : $\norm{\vp}_2=\sqrt{9+36}=\sqrt{45}\approx6{,}708$ et
+$\norm{\mR\vp}_2\approx\sqrt{0{,}402^2+6{,}696^2}\approx6{,}708$.
+
+\emph{Calcul à la main pour le sommet $\vp=(6,0)^\T$.}
+\begin{align*}
+\mR\vp&=\bmat{6\times\frac{\sqrt3}{2}-0\\6\times0{,}5+0}=\bmat{3\sqrt3\\3}\approx\bmat{5{,}196\\3},&
+\mS\vp&=\bmat{9\\0},&\mH\vp&=\bmat{6+0\\0}=\bmat{6\\0}.
+\end{align*}
+Ce sommet est sur l'axe des $x$ : le shear ne le déplace pas.
+
+\begin{resultat}
+Images des sept sommets (rotation arrondie à $10^{-3}$) :
+
+\smallskip
+{\small\centering\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+$\vp$ & $(0,0)$ & $(2,3)$ & $(1,3)$ & $(3,6)$ & $(5,3)$ & $(4,3)$ & $(6,0)$\\\midrule
+$\mR\vp$ & $(0\,;0)$ & $(0{,}232\,;3{,}598)$ & $(-0{,}634\,;3{,}098)$ & $(-0{,}402\,;6{,}696)$ & $(2{,}830\,;5{,}098)$ & $(1{,}964\,;4{,}598)$ & $(5{,}196\,;3)$\\
+$\mS\vp$ & $(0\,;0)$ & $(3\,;1{,}5)$ & $(1{,}5\,;1{,}5)$ & $(4{,}5\,;3)$ & $(7{,}5\,;1{,}5)$ & $(6\,;1{,}5)$ & $(9\,;0)$\\
+$\mH\vp$ & $(0\,;0)$ & $(4{,}1\,;3)$ & $(3{,}1\,;3)$ & $(7{,}2\,;6)$ & $(7{,}1\,;3)$ & $(6{,}1\,;3)$ & $(6\,;0)$\\\bottomrule
+\end{tabular}\par}
+
+\smallskip
+$\mR$ fait tourner le polygone de $30^\circ$ sans le déformer ; $\mS$ l'élargit ($\times1{,}5$) et l'aplatit ($\times0{,}5$) ; $\mH$ le
+fait pencher vers la droite sans changer les hauteurs.
+\end{resultat}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.42]
+  \newcommand{\polyorig}{(0,0)--(2,3)--(1,3)--(3,6)--(5,3)--(4,3)--(6,0)--cycle}
+  % rotation
+  \begin{scope}
+    \draw[->,gray] (-1.2,0)--(7,0); \draw[->,gray] (0,-0.5)--(0,7.3);
+    \draw[densely dashed] \polyorig;
+    \draw[thick,blue!70!black] (0,0)--(0.232,3.598)--(-0.634,3.098)--(-0.402,6.696)--(2.830,5.098)--(1.964,4.598)--(5.196,3)--cycle;
+    \node[below] at (3,-0.6) {\small rotation $\mR(30^\circ)$};
+  \end{scope}
+  % scaling
+  \begin{scope}[xshift=11.5cm]
+    \draw[->,gray] (-0.6,0)--(9.8,0); \draw[->,gray] (0,-0.5)--(0,7.3);
+    \draw[densely dashed] \polyorig;
+    \draw[thick,red!70!black] (0,0)--(3,1.5)--(1.5,1.5)--(4.5,3)--(7.5,1.5)--(6,1.5)--(9,0)--cycle;
+    \node[below] at (4.5,-0.6) {\small scaling $\mS$};
+  \end{scope}
+  % shear
+  \begin{scope}[xshift=25.5cm]
+    \draw[->,gray] (-0.6,0)--(8.2,0); \draw[->,gray] (0,-0.5)--(0,7.3);
+    \draw[densely dashed] \polyorig;
+    \draw[thick,green!45!black] (0,0)--(4.1,3)--(3.1,3)--(7.2,6)--(7.1,3)--(6.1,3)--(6,0)--cycle;
+    \node[below] at (4,-0.6) {\small shear $\mH$};
+  \end{scope}
+\end{tikzpicture}
+
+{\small Polygone d'origine en pointillés, image en trait plein.}
+\end{center}
+\end{exo}
+
+\end{document}

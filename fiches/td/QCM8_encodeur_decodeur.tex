@@ -1,0 +1,256 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+% Macros locales (notations de la Lecture 8, comme dans la fiche C8)
+\newcommand{\vep}{\bm{\varepsilon}}
+\newcommand{\vsig}{\bm{\sigma}}
+\newcommand{\xb}{\bar{\vx}}
+\newcommand{\xh}{\hat{\vx}}
+\newcommand{\Vk}{\mV_{\!k}}
+\newcommand{\Xt}{\tilde{\mX}}
+% Questions numérotées Q1, Q2, ... ; choix (A)/(B)/(C) comme dans l'annale 2025
+\newcounter{qq}
+\newcommand{\qn}{\refstepcounter{qq}\par\smallskip\noindent\textbf{Q\theqq.}~}
+\newenvironment{choix}{\begin{enumerate}[label=(\Alph*),leftmargin=2.6em,itemsep=0pt,topsep=0pt]}{\end{enumerate}}
+\newenvironment{choixl}{\par\hspace*{1.1em}\begin{enumerate*}[label=(\Alph*),itemjoin={\quad}]}{\end{enumerate*}\par}
+\newcommand{\ra}[1]{\item[\textbf{Q#1.}]}
+\begin{document}
+\fiche{QCM8}{Lecture 8 : questions courtes et QCM d'entraînement}{Encoder--decoder models: practice questions}
+
+\textit{La Lecture 8 n'a pas de TD, mais elle est au programme. Cette feuille le remplace : \textbf{questions rédigées pour la
+fiche, absentes du cours}, au format de l'examen (QCM à trois choix comme dans l'annale 2025, ex.~2~(d) et 4~(b)--(c) ;
+questions « explique en deux phrases » ; petits calculs). Renvois : « C8.6 » $=$ fiche C8, énoncé n°6. Fiches associées :
+\textbf{C8} ; \textbf{C2} pour la SVD, \textbf{C7} pour la KL divergence. Réponses en fin de fiche, à partir de la page 3.}
+
+\section*{A. QCM (une seule bonne réponse)}
+
+\qn\label{q:latent} Laquelle de ces quantités est une latent variable ?
+\begin{choix}
+  \item l'intensité d'un pixel d'une image du dataset ;
+  \item la component $z$ d'un GMM qui a produit le point $\vx$ ;
+  \item l'activation $\va=\sigma(\mW\vx)$ d'une hidden layer, calculée à partir de $\vx$.
+\end{choix}
+
+\qn PCA avec $k<D$ : encoder $\vz=\Vk^\T(\vx-\xb)$, decoder $\xh=\xb+\Vk\vz$. Laquelle de ces affirmations est vraie ?
+\begin{choix}
+  \item $\xh$ est la projection orthogonale de $\vx$ sur un plan de dimension $k$, et $\xh\neq\vx$ en général ;
+  \item le decoder est l'inverse de l'encoder, donc $\xh=\vx$ ;
+  \item le code $\vz$ a $D$ coordonnées.
+\end{choix}
+
+\qn La première principal component est :
+\begin{choix}
+  \item l'eigenvector de la covariance $\mS$ associé à la plus petite eigenvalue ;
+  \item le vecteur moyen $\xb$, normalisé ;
+  \item l'eigenvector de $\mS$ associé à la plus grande eigenvalue.
+\end{choix}
+
+\qn Un autoencoder \emph{linéaire} (sans activation), entraîné avec la squared reconstruction loss, apprend :
+\begin{choix}
+  \item un latent space distribué selon $\Nc(\vzero,\mI)$ ;
+  \item une surface courbe qui suit les données ;
+  \item le même sous-espace que PCA.
+\end{choix}
+
+\qn Pourquoi ne peut-on pas générer en tirant $\vz$ au hasard dans le latent space d'un autoencoder standard ?
+\begin{choix}
+  \item son latent space n'a pas de structure connue : des trous, pas de distribution $p(\vz)$ où tirer ;
+  \item son decoder n'est pas dérivable ;
+  \item son bottleneck est trop étroit.
+\end{choix}
+
+\qn Dans un VAE, pour une entrée $\vx$, l'encoder renvoie :
+\begin{choixl}
+  \item un point $\vz\in\R^k$ ;
+  \item les paramètres $\vmu$ et $\log\vsig^2$ d'une Gaussienne ;
+  \item la reconstruction $\xh$.
+\end{choixl}
+
+\qn Le reparameterization trick $\vz=\vmu+\vsig\odot\vep$, $\vep\sim\Nc(\vzero,\mI)$, sert à :
+\begin{choix}
+  \item rendre $\vz$ dérivable par rapport aux paramètres de l'encoder (back-propagation possible) ;
+  \item obtenir la KL divergence en forme close ;
+  \item supprimer le bruit pendant l'entraînement.
+\end{choix}
+
+\qn Dans la loss d'un VAE, le terme $\KL{q_\phi(\vz\mid\vx)}{\Nc(\vzero,\mI)}$ :
+\begin{choix}
+  \item mesure la qualité de la reconstruction ;
+  \item pousse $\vsig$ vers $\vzero$ pour rendre les codes précis ;
+  \item tire chaque $q_\phi(\vz\mid\vx)$ vers le prior, ce qui remplit le latent space sans trous.
+\end{choix}
+
+\qn Après l'entraînement d'un VAE, pour générer une nouvelle donnée :
+\begin{choix}
+  \item on tire $\vz\sim\Nc(\vzero,\mI)$ et on calcule $g_\theta(\vz)$ avec le decoder ;
+  \item on encode une donnée d'entraînement et on renvoie $\vmu$ ;
+  \item on tire $\vx$ au hasard dans $\R^D$, puis on l'encode.
+\end{choix}
+
+\qn\label{q:elbo} Laquelle de ces relations est vraie ?
+\begin{choixl}
+  \item $\log p_\theta(\vx)\le\text{ELBO}$ ;
+  \item $\text{ELBO}=\Lc_{\mathrm{VAE}}$ ;
+  \item $\text{ELBO}=-\Lc_{\mathrm{VAE}}\le\log p_\theta(\vx)$.
+\end{choixl}
+
+\section*{B. Questions courtes (deux ou trois phrases)}
+
+\qn\label{q:c-latent} Qu'est-ce qu'une latent variable ? un latent space ? Donner ceux d'un GMM, puis ceux d'un VAE.
+
+\qn À quoi servent le decoder et le bottleneck d'un encoder--decoder ? Que peut-il apprendre si $k=D$ ?
+
+\qn Les images du chiffre qui tourne n'ont qu'un degré de liberté (l'angle). Pourquoi PCA avec $k=2$ les reconstruit-il
+mal, alors qu'un autoencoder avec $k=2$ y arrive ?
+
+\qn Expliquer le reparameterization trick : le problème, la formule, ce qu'elle change.
+
+\qn\label{q:c-loss} Donner les deux termes de la loss d'un VAE et le rôle de chacun. Que devient le modèle si le poids du terme KL
+est très petit ? très grand ?
+
+\section*{C. Petits calculs (calculatrice autorisée)}
+
+\qn\label{q:pca-data} \textbf{PCA à partir des données.} $N=4$ points de $\R^2$ : $(0,0)$, $(4,4)$, $(1,3)$, $(3,1)$.
+\begin{enumerate}[label=(\alph*),itemsep=0pt,topsep=1pt]
+  \item Calculer la moyenne $\xb$, les points centrés et la matrice de covariance $\mS$ (facteur $\frac1N$).
+  \item Calculer les eigenvalues et les eigenvectors unitaires de $\mS$.
+  \item Avec $k=1$ : encoder puis décoder $\vx=(4,4)$ et $\vx=(1,3)$ ; donner $\norm{\vx-\xh}^2$ dans les deux cas.
+  \item Donner l'explained variance et l'erreur de reconstruction moyenne sur les quatre points.
+\end{enumerate}
+
+\qn\label{q:pca-S} \textbf{PCA à partir de la covariance.} On donne $\xb=(1,1)$ et
+$\mS=\begin{pmatrix}5&2\\2&2\end{pmatrix}$.
+\begin{enumerate}[label=(\alph*),itemsep=0pt,topsep=1pt]
+  \item Calculer les eigenvalues, et l'eigenvector unitaire $\vv_1$ de la plus grande.
+  \item Avec $k=1$ : calculer le code $z$ de $\vx=(4,2)$, sa reconstruction $\xh$ et $\norm{\vx-\xh}^2$.
+  \item Quelle part de la variance la première composante explique-t-elle ?
+\end{enumerate}
+
+\qn\label{q:k} \textbf{Choix de $k$.}
+\begin{enumerate}[label=(\alph*),itemsep=0pt,topsep=1pt]
+  \item Eigenvalues d'une covariance $5\times5$ : $5$ ; $3$ ; $1{,}5$ ; $0{,}4$ ; $0{,}1$. Plus petit $k$ gardant $90\,\%$ de la variance ?
+  \item Avec $k=2$, quelle est l'erreur de reconstruction moyenne $\frac1N\sum_n\norm{\vx_n-\xh_n}^2$ ?
+  \item Une matrice centrée $\Xt$ ($N=100$ lignes, $D=2$) a pour singular values $\sigma_1=30$ et $\sigma_2=10$. Donner les
+  eigenvalues de $\mS$ et l'explained variance de la première composante.
+\end{enumerate}
+
+\qn\label{q:vae} \textbf{Un pas de VAE en 1D.} Pour l'entrée $x=2$, l'encoder renvoie $\mu=0{,}5$ et $\log\sigma^2=-2$. On tire
+$\varepsilon=-1{,}2$. Le decoder est $\hat x=2z+1$ et la loss est $\frac12(x-\hat x)^2+\KL{q(z\mid x)}{\Nc(0,1)}$.
+\begin{enumerate}[label=(\alph*),itemsep=0pt,topsep=1pt]
+  \item Calculer $\sigma$, puis le code $z$ par le reparameterization trick.
+  \item Calculer $\hat x$ et le terme de reconstruction.
+  \item Calculer le terme KL (en nats), puis la loss totale.
+  \item Pour quelles valeurs de $\mu$ et $\log\sigma^2$ le terme KL est-il nul ?
+\end{enumerate}
+
+\qn\label{q:dim} \textbf{Dimensions.}
+\begin{enumerate}[label=(\alph*),itemsep=0pt,topsep=1pt]
+  \item Le VAE de Stable Diffusion encode une image $512\times512\times3$ en un tenseur $64\times64\times4$. Donner $D$, $k$ et $D/k$.
+  \item Un VAE a un latent space de dimension $k=16$ et reçoit des images MNIST ($D=784$). Combien de nombres l'encoder
+  renvoie-t-il pour une image ? Combien de nombres le decoder reçoit-il ?
+  \item PCA avec $k=2$ sur $N=360$ images de $D=900$ pixels. Taille de $\Vk$ ? Combien de nombres stocker pour
+  reconstruire les $360$ images (codes, $\Vk$ et $\xb$), contre combien sans compression ?
+\end{enumerate}
+
+\newpage
+\section*{Réponses}
+
+\textit{Une ligne de justification par réponse, avec l'énoncé de C8 à relire. Valeurs arrondies à 3 chiffres significatifs.}
+
+\subsection*{A. QCM}
+\begin{description}[leftmargin=2.6em,labelwidth=2.2em,labelsep=0.4em,itemsep=1pt,font=\normalfont]
+  \ra{1} \textbf{(B).} $z$ explique $\vx$ mais n'est pas une colonne de la table de données ; un pixel est observé, et une hidden
+  layer est un calcul exact à partir de $\vx$ (C8.3, C8.4).
+  \ra{2} \textbf{(A).} $\Vk$ est $D\times k$, non carrée : le decoder n'est pas un inverse, et $\vz\in\R^k$ (C8.5).
+  \ra{3} \textbf{(C).} La condition $\mS\vv=\lambda\vv$ donne une variance capturée $\vv^\T\mS\vv=\lambda$, maximale pour la plus
+  grande eigenvalue (C8.6).
+  \ra{4} \textbf{(C).} Encoder et decoder linéaires avec cette loss : même sous-espace que PCA ; il faut des non-linéarités pour
+  suivre des données courbes, et un terme KL pour approcher $\Nc(\vzero,\mI)$ (C8.10).
+  \ra{5} \textbf{(A).} Les codes forment un nuage arbitraire avec des zones vides où le decoder n'a jamais été entraîné
+  (C8.12).
+  \ra{6} \textbf{(B).} L'encoder d'un VAE renvoie une distribution $\Nc(\vmu,\diag(\vsig^2))$, pas un point (C8.13).
+  \ra{7} \textbf{(A).} On ne peut pas back-propager à travers un tirage ; avec le trick, le bruit $\vep$ est une entrée et le
+  gradient passe par $\vmu$ et $\vsig$ (C8, Méthode B).
+  \ra{8} \textbf{(C).} C'est le terme de régularisation : il tire $\vmu$ vers $\vzero$ et $\vsig^2$ vers $\bm1$, et il
+  \emph{explose} quand $\vsig\to\vzero$ ; la reconstruction est l'autre terme (C8.14, C8.16).
+  \ra{9} \textbf{(A).} La génération utilise le decoder seul, avec un code tiré du prior (C8.13).
+  \ra{10} \textbf{(C).} La loss est $-$ELBO, et l'ELBO est une borne inférieure de la log-likelihood (C8.14, C8.19).
+\end{description}
+
+\subsection*{B. Questions courtes}
+\begin{description}[leftmargin=2.6em,labelwidth=2.2em,labelsep=0.4em,itemsep=2pt,font=\normalfont]
+  \ra{11} Une latent variable explique les données mais n'est pas dans le dataset (ce n'est pas une colonne de la table) ; le
+  latent space est l'ensemble de ses valeurs possibles. GMM : la component $z\in\{1,\dots,K\}$. VAE : le code $\vz\in\R^k$, de
+  prior $\Nc(\vzero,\mI)$ (C8.3).
+  \ra{12} Le decoder oblige le code à garder de l'information : l'erreur de reconstruction mesure ce qui est perdu. Le
+  bottleneck $k\ll D$ force à ne garder que les principaux factors of variation. Avec $k=D$, le modèle peut recopier l'entrée
+  (erreur nulle, rien d'appris) (C8.1, C8.2).
+  \ra{13} Un decoder linéaire ne produit que les points d'un plan 2D plat, alors que les images forment une boucle courbe de
+  $\R^{900}$ qui ne tient dans aucun plan : $70\,\%$ de variance gardée, même code pour $\theta$ et $\theta+180^\circ$. Le decoder
+  d'un autoencoder est non linéaire et peut suivre la courbe (erreur $0{,}8$ contre $11{,}7$) (C8.9, C8.11).
+  \ra{14} Problème : il faut tirer $\vz\sim q_\phi(\vz\mid\vx)$, et on ne peut pas back-propager à travers un tirage aléatoire.
+  Formule : $\vz=\vmu_\phi(\vx)+\vsig_\phi(\vx)\odot\vep$, $\vep\sim\Nc(\vzero,\mI)$. Changement : l'aléa est une entrée, $\vz$ est
+  une fonction déterministe et dérivable de $\phi$, les gradients passent par $\vmu$ et $\vsig$ (C8, Méthode B).
+  \ra{15} Reconstruction $\E_{q_\phi}[-\log p_\theta(\vx\mid\vz)]$ (MSE ou binary cross-entropy) : codes précis et informatifs.
+  Régularisation $\KL{q_\phi(\vz\mid\vx)}{\Nc(\vzero,\mI)}$ : chaque nuage reste proche du prior, d'où un latent space continu où
+  l'on peut sampler. Poids très petit : nuages minuscules et séparés, on retrouve un autoencoder. Poids très grand : chaque
+  $q(\vz\mid\vx)$ devient le prior et $\vz$ ne porte plus d'information (posterior collapse) (C8.14 à C8.17).
+\end{description}
+
+\subsection*{C. Calculs}
+\begin{description}[leftmargin=2.6em,labelwidth=2.2em,labelsep=0.4em,itemsep=3pt,font=\normalfont]
+  \ra{16} Méthode A de C8 (même déroulé que l'exemple C8.8).\\
+  (a) $\xb=(2,2)$ ; points centrés $(-2,-2)$, $(2,2)$, $(-1,1)$, $(1,-1)$ ;
+  $\mS=\frac14\begin{pmatrix}10&6\\6&10\end{pmatrix}=\begin{pmatrix}2{,}5&1{,}5\\1{,}5&2{,}5\end{pmatrix}$.\\
+  (b) $\lambda^2-5\lambda+4=0$ : $\lambda_1=4$, $\vv_1=\frac1{\sqrt2}(1,1)$ ; $\lambda_2=1$, $\vv_2=\frac1{\sqrt2}(1,-1)$.\\
+  (c) $\vx=(4,4)$ : $z=\vv_1^\T(2,2)=2\sqrt2\approx2{,}83$, $\xh=(2,2)+2\sqrt2\,\vv_1=(4,4)$, erreur $0$.
+  $\vx=(1,3)$ : $z=\vv_1^\T(-1,1)=0$, $\xh=\xb=(2,2)$, $\norm{\vx-\xh}^2=2$ ($\vx-\xb$ est orthogonal à $\vv_1$ : le code ne garde rien).\\
+  (d) Explained variance $\frac{4}{4+1}=80\,\%$ ; erreur moyenne $\frac14(0+0+2+2)=1=\lambda_2$ (C8.7).
+  \ra{17} (a) $\lambda^2-7\lambda+6=0$ : $\lambda_1=6$, $\lambda_2=1$ ; $(\mS-6\mI)\vv=\vzero$ donne $\vv_1=\frac1{\sqrt5}(2,1)$.\\
+  (b) $z=\vv_1^\T(\vx-\xb)=\frac{2\times3+1\times1}{\sqrt5}=\frac7{\sqrt5}\approx3{,}13$ ;
+  $\xh=\xb+z\vv_1=(1,1)+\frac75(2,1)=(3{,}8\,;2{,}4)$ ; $\vx-\xh=(0{,}2\,;-0{,}4)$, $\norm{\vx-\xh}^2=0{,}2$.\\
+  (c) $\frac{6}{6+1}\approx85{,}7\,\%$ (C8.5, C8.7).
+  \ra{18} (a) Somme $10$ ; parts cumulées $50\,\%$, $80\,\%$, $95\,\%$ : $k=3$.\\
+  (b) Somme des eigenvalues abandonnées : $1{,}5+0{,}4+0{,}1=2$.\\
+  (c) $\lambda_i=\sigma_i^2/N$ : $\lambda_1=\frac{900}{100}=9$, $\lambda_2=1$ ; explained variance $\frac{9}{10}=90\,\%$
+  (et non $\frac{30}{40}$ : ce sont les $\sigma_i^2$ qui comptent) (C8.7 ; SVD : voir C2).
+  \ra{19} Méthodes B et C de C8.\\
+  (a) $\sigma=e^{\frac12\log\sigma^2}=e^{-1}\approx0{,}368$ ; $z=\mu+\sigma\varepsilon=0{,}5+0{,}368\times(-1{,}2)\approx0{,}0585$.\\
+  (b) $\hat x=2z+1\approx1{,}117$ ; reconstruction $\frac12(2-1{,}117)^2\approx0{,}390$.\\
+  (c) $\sigma^2=e^{-2}\approx0{,}135$ ; $\mathrm{KL}=\frac12(\mu^2+\sigma^2-\ln\sigma^2-1)=\frac12(0{,}25+0{,}135+2-1)\approx0{,}693$
+  nats ; loss $\approx0{,}390+0{,}693=1{,}08$.\\
+  (d) $\mu=0$ et $\log\sigma^2=0$ (soit $\sigma^2=1$) : $q$ est alors le prior (C8.16 ; KL en général : voir C7).
+  \ra{20} (a) $D=512\times512\times3=786\,432$ ; $k=64\times64\times4=16\,384$ ; $D/k=48$.\\
+  (b) L'encoder renvoie $2k=32$ nombres ($16$ moyennes et $16$ log-variances) ; le decoder reçoit $\vz\in\R^{16}$, soit $16$
+  nombres.\\
+  (c) $\Vk$ est $900\times2$. Avec PCA : $360\times2+900\times2+900=3\,420$ nombres, contre $360\times900=324\,000$ (environ
+  $95$ fois moins) (C8.1, C8.5, C8.13).
+\end{description}
+
+\section*{Synthèse : type de question $\to$ méthode}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Type de question} & \textbf{Méthode}\\
+\midrule
+« Est-ce une latent variable ? » & Test de la colonne : absente de la table de données $\Rightarrow$ latente ; une hidden layer
+n'en est pas une (C8.3, C8.4).\\
+PCA à la main (encoder, decoder) & Méthode A de C8 : centrer, $\mS$ en $\frac1N$, eigenvalues et eigenvectors unitaires,
+$\vz=\Vk^\T(\vx-\xb)$, $\xh=\xb+\Vk\vz$.\\
+Explained variance, choix de $k$, erreur & Rapport des eigenvalues gardées sur leur somme ; erreur moyenne $=$ somme des
+eigenvalues abandonnées ; $\lambda_i=\sigma_i^2/N$ (C8.7).\\
+Comparer PCA, autoencoder, VAE & Tableau de la slide 53 dans C8 : linéaire ou non, code $=$ point ou distribution, peut
+générer ou non.\\
+« Pourquoi ne peut-on pas sampler un AE ? » & Pas de structure ni de $p(\vz)$ : trous (C8.12).\\
+Reparameterization trick & Méthode B de C8 : problème (pas de gradient à travers un tirage), formule
+$\vz=\vmu+\vsig\odot\vep$, effet ($\vz$ dérivable, bruit en entrée).\\
+Calcul de la KL d'un code gaussien & Méthode C de C8 : $\frac12\sum_j(\mu_j^2+\sigma_j^2-\ln\sigma_j^2-1)$, variance et
+logarithme népérien.\\
+Les deux termes de la loss d'un VAE & Reconstruction (MSE ou BCE) $+$ KL vers $\Nc(\vzero,\mI)$ ; somme $=-$ELBO
+(C8.14, C8.15, C8.16).\\
+Générer avec un VAE & Tirer $\vz\sim\Nc(\vzero,\mI)$, décoder ; l'encoder ne sert plus (C8.13).\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}

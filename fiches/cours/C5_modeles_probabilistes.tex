@@ -1,0 +1,421 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales -------------------------------------
+\newcommand{\vtheta}{\bm{\theta}}
+\newcommand{\veps}{\bm{\varepsilon}}
+\newcommand{\vr}{\bm{r}}
+\DeclareMathOperator{\NLL}{NLL}
+
+\begin{document}
+\fiche{C5}{Modèles probabilistes}{Probability models for machine learning}
+
+\textit{Sources : Lecture 5, slides 4--38 ; Review Questions slide 41 (réponses slides 44--45) ; annexe A slide 43. Les encadrés
+« Méthode » visent les annales 2024 (ex.~5) et 2025 (ex.~4 et 5).}
+
+% Espacement des formules en display et des titres de section légèrement resserré (fiche dense, 6 pages).
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-2.2ex plus -.8ex minus -.2ex}{1.1ex plus .2ex}{\normalfont\Large\bfseries}}
+\makeatother
+\setlength{\abovedisplayskip}{5pt plus 2pt minus 2pt}\setlength{\belowdisplayskip}{5pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{2pt plus 2pt}\setlength{\belowdisplayshortskip}{4pt plus 2pt minus 2pt}
+
+\section*{1. Probability toolkit (boîte à outils)}
+
+\begin{definition}[Random variable, PMF, PDF]\label{C5:pmf}
+Une \emph{random variable} (variable aléatoire) $X$ associe un nombre à chaque issue (spam $\mapsto1$, ham $\mapsto0$).
+\begin{itemize}
+  \item Discrète : \emph{PMF} (probability mass function) $p_X(x)=\PP(X=x)$, $\sum_xp_X(x)=1$, $p_X(x)\le1$.
+  \item Continue : \emph{PDF} (probability density function, densité) $f_X$, $\PP(X\in B)=\int_Bf_X(x)\dd x$,
+  $\int f_X=1$. Une densité \textbf{peut dépasser 1}, et $\PP(X=a)=0$.
+  \item Lois utilisées : Bernoulli$(\mu)$, $p(y)=\mu^y(1-\mu)^{1-y}$, $y\in\{0,1\}$, $\E=\mu$, $\Var=\mu(1-\mu)$ ;
+  Categorical$(\pi_1,\dots,\pi_K)$, $\PP(Y=k)=\pi_k$ (classe, cluster, hidden state ; ex. la sortie softmax d'un réseau, $p_k>0$,
+  $\sum_kp_k=1$) ; Gaussian $\Nc(\mu,\sigma^2)$ (\ref{C5:gauss}).
+\end{itemize}
+\end{definition}
+
+\begin{proposition}[Sum rule, product rule, chain rule]\label{C5:rules}
+\emph{Sum rule} (marginalisation) : $p_X(x)=\sum_yp_{X,Y}(x,y)$ (cas continu : $\int\cdot\dd y$).
+\emph{Product rule} (définition de la loi conditionnelle) : $p_{X,Y}(x,y)=p_X(x)\,p_{Y|X}(y|x)=p_Y(y)\,p_{X|Y}(x|y)$.
+\emph{Chain rule} : $p(x,y,z)=p(x)\,p(y|x)\,p(z|x,y)$.
+\end{proposition}
+
+\begin{exemple}[joint PMF, slide 7]\label{C5:ex-joint}
+Table des valeurs de $20\,p_{X,Y}(x,y)$ :\par\smallskip
+{\small
+\begin{tabular}{c|cccc}
+&$x{=}1$&$2$&$3$&$4$\\\hline
+$y=4$&1&2&2&0\\
+$y=3$&2&4&1&2\\
+$y=2$&0&1&3&1\\
+$y=1$&0&1&0&0
+\end{tabular}}
+\hfill
+\begin{minipage}{0.66\linewidth}
+Sum rule (colonne $x=4$) : $p_X(4)=\frac{2}{20}+\frac{1}{20}=\frac{3}{20}$.
+
+Product rule : $p_Y(2)=\frac{1+3+1}{20}=\frac5{20}$ (ligne $y=2$), donc
+\[p_{X|Y}(3|2)=\frac{p_{X,Y}(3,2)}{p_Y(2)}=\frac{3/20}{5/20}=\frac35.\]
+\end{minipage}
+\end{exemple}
+
+\begin{definition}[Independence, conditional independence]\label{C5:indep}
+Deux notions distinctes.
+\begin{itemize}
+  \item $X\indep Y$ : $p_{X,Y}(x,y)=p_X(x)\,p_Y(y)$, i.e.\ $p_{Y|X}(y|x)=p_Y(y)$. Données i.i.d.\ $\Rightarrow$ la likelihood
+  se factorise : $p(x_1,\dots,x_N)=\prod_np(x_n)$.
+  \item $X\indep Y\mid Z$ (indépendance conditionnelle) : $p(x,y|z)=p(x|z)\,p(y|z)$. C'est l'hypothèse de Naive Bayes
+  (\ref{C5:nb}) et la Markov property (C6).
+  \item \textbf{Aucune n'implique l'autre} : deux mots peuvent être corrélés en général, mais indépendants sachant « spam ».
+\end{itemize}
+\end{definition}
+
+\begin{proposition}[Expectation, variance, moyenne de $B$ copies]\label{C5:esp}
+$\E[X]=\sum_xx\,p_X(x)$ ou $\int x\,f_X(x)\dd x$ ; $\Var[X]=\E[(X-\E[X])^2]=\E[X^2]-\E[X]^2$.
+\begin{itemize}
+  \item Linéarité : $\E[aX+bY]=a\,\E[X]+b\,\E[Y]$, \textbf{toujours} (même si $X$, $Y$ dépendantes).
+  \item $\Var[aX]=a^2\Var[X]$ ; \textbf{si} $X\indep Y$ : $\Var[X+Y]=\Var[X]+\Var[Y]$.
+  \item Moyenne $\bar X=\frac1B\sum_{b=1}^BX_b$ de $B$ copies indépendantes de $X$ :
+  $\E[\bar X]=\E[X]$ (linéarité) et $\Var[\bar X]=\frac1{B^2}\sum_b\Var[X_b]=\frac{\Var[X]}{B}$ (indépendance) :
+  moyenner garde la moyenne et divise la variance par $B$.
+\end{itemize}
+\end{proposition}
+
+\begin{proposition}[Trois usages en deep learning, slides 10--15]\label{C5:usages}
+Applications de \ref{C5:esp}.
+\begin{enumerate}
+  \item \textbf{Mini-batch gradient.} $\hat g=\frac1B\sum_{n\in\text{batch}}\nabla\ell_n(\vtheta)$ est une moyenne de $B$ gradients
+  tirés au hasard : $\E[\hat g]=\nabla L(\vtheta)$, $\Var[\hat g]=\Var[\nabla\ell_n]/B$ (gros batch : moins de bruit, plus cher).
+  \item \textbf{Weight initialization.} $z=\sum_{i=1}^nw_ix_i$, poids indépendants, $\E[w_i]=0$, $\Var[w_i]=\sigma_w^2$,
+  indépendants des entrées normalisées ($\E[x_i^2]=1$) : $\Var[w_ix_i]=\E[w_i^2]\,\E[x_i^2]=\sigma_w^2$ et
+  $\Var[z]=n\,\sigma_w^2$. Chaque couche multiplie la variance par $a=n\sigma_w^2$ : \emph{explose} si $a>1$ ($a=2$ : $1,2,4,8$),
+  \emph{vanish} si $a<1$. Choix $\sigma_w^2=\frac1n$ (« Xavier ») ; $\frac2n$ pour ReLU (« He »).
+  \item \textbf{Dropout.} Unité $h$ gardée avec probabilité $p$ et remise à l'échelle : $\tilde h=\frac mp\,h$,
+  $m\sim\text{Bernoulli}(p)$. $\E[\tilde h]=h$ (pas de masque au test), $\Var[\tilde h]=\frac{1-p}{p}h^2$ (bruit
+  régularisant). Ex. : $h=2$, $p=0{,}5$ : $\tilde h\in\{0,4\}$, moyenne $2$, variance $4$.
+\end{enumerate}
+\end{proposition}
+
+\section*{2. Bayes' rule}
+
+\begin{theoreme}[Bayes' rule]\label{C5:bayes}
+$Y$ : cause cachée ou label ; $X$ : observation ; modèle : \emph{prior} $p(y)$ et \emph{likelihood} $p(x|y)$.
+\[\underbrace{p(y|x)}_{\text{posterior}}=\frac{\overbrace{p(x|y)}^{\text{likelihood}}\ \overbrace{p(y)}^{\text{prior}}}{\underbrace{p(x)}_{\text{evidence}}},
+\qquad p(x)=\sum_{y'}p(x|y')\,p(y')\quad\text{(sum rule)}.\]
+(Product rule deux fois : $p(y|x)\,p(x)=p(x,y)=p(x|y)\,p(y)$.) Prior : croyance avant l'observation ; posterior : croyance mise à
+jour. L'evidence ne dépend pas de $y$, elle ne fait que normaliser : $p(y|x)\propto p(x|y)\,p(y)$. Pour $x$ continu, la
+likelihood est une PDF $f(x|y)$ (GMM, \ref{C5:resp}).
+\end{theoreme}
+
+\begin{methode}[Méthode : appliquer Bayes' rule]
+\begin{enumerate*}[label=\textbf{\arabic*.}]
+  \item Lister les hypothèses $y$, leurs priors $p(y)$ (somme 1) et la likelihood $p(x|y)$ de l'observation sous \emph{chaque}
+  hypothèse.
+  \item Un produit $p(x|y)\,p(y)$ par hypothèse ; evidence $=$ somme des produits.
+  \item Posterior $=$ produit $/$ evidence (les posteriors somment à 1).
+  \item Effet de l'observation : rapport $p(y|x)/p(y)=p(x|y)/p(x)$.
+\end{enumerate*}
+\end{methode}
+
+\begin{exemple}[prix Turing, slide 18]\label{C5:turing}
+$T$ = « gagne le prix », $F$ = « est français » ; 81 lauréats dont 2 Français ; $68{,}4$~M de Français sur $8{,}1$~G d'humains.
+$p(T)=\frac{81}{8{,}1\cdot10^9}=10^{-8}$ ; $p(F|T)=\frac2{81}\approx0{,}025$ ; $p(F)=\frac{68{,}4\cdot10^6}{8{,}1\cdot10^9}\approx0{,}0084$.
+\[p(T|F)=\frac{p(F|T)\,p(T)}{p(F)}\approx2{,}9\cdot10^{-8},\qquad\frac{p(T|F)}{p(T)}=\frac{p(F|T)}{p(F)}\approx2{,}9.\]
+Une chance minuscule multipliée par 3 reste minuscule ; corrélation, pas causalité.
+\end{exemple}
+
+\section*{3. Maximum likelihood}
+
+\begin{definition}[Likelihood, NLL, MLE]\label{C5:mle}
+Modèle $p(x|\vtheta)$, données $\Dc=\{x_1,\dots,x_N\}$ i.i.d. La \emph{likelihood} (vraisemblance)
+$p(\Dc|\vtheta)=\prod_{n=1}^Np(x_n|\vtheta)$ est une \textbf{fonction de $\vtheta$}, données fixées. La \emph{maximum likelihood
+estimation} (MLE) choisit le $\vtheta$ qui rend les données les plus probables ; $-\log$ est monotone et change les produits en sommes :
+\[\vtheta_{\mathrm{ML}}=\argmax_{\vtheta}\,p(\Dc|\vtheta)=\argmin_{\vtheta}\ \underbrace{-\sum_{n=1}^N\log p(x_n|\vtheta)}_{\text{negative log-likelihood (NLL)}}.\]
+Apprendre devient un problème d'optimisation (C4). Avec un prior $p(\vtheta)$, MAP minimise $\NLL(\vtheta)-\log p(\vtheta)$ : le
+prior agit comme un régulariseur.
+\end{definition}
+
+\begin{methode}[Méthode : calculer un MLE à la main]
+\begin{enumerate*}[label=\textbf{\arabic*.}]
+  \item Likelihood $=$ produit des $p(x_n|\vtheta)$ (i.i.d.).
+  \item Prendre $-\log$ : la NLL est une somme.
+  \item Dériver par rapport au paramètre, annuler, résoudre.
+  \item À connaître : Bernoulli $\to$ fréquence observée ; Gaussienne $\to$ moyenne et variance empiriques (division par $N$).
+\end{enumerate*}
+\end{methode}
+
+\begin{exemple}[pièce, slide 20]\label{C5:coin}
+10 lancers : 7 heads, 3 tails ; $\mu=\PP(\text{heads})$. Likelihood $p(\Dc|\mu)=\mu^7(1-\mu)^3$ ($9{,}8\cdot10^{-4}$ pour
+$\mu=0{,}5$ ; $2{,}2\cdot10^{-3}$ pour $\mu=0{,}7$). $\NLL(\mu)=-7\log\mu-3\log(1-\mu)$ ; dérivée nulle :
+$-\frac7\mu+\frac3{1-\mu}=0\iff7(1-\mu)=3\mu\iff\mu_{\mathrm{ML}}=0{,}7$ (fréquence observée).
+\end{exemple}
+
+\begin{proposition}[Le MLE redonne les losses usuelles, slides 22--23]\label{C5:losses}
+Une loss function $=$ la NLL d'un modèle probabiliste $p(y|\vx)$ choisi pour les cibles.
+\begin{itemize}
+  \item \textbf{Bernoulli} ($y_n\in\{0,1\}$) : $\NLL(\mu)=-\sum_n\bigl[y_n\log\mu+(1-y_n)\log(1-\mu)\bigr]$, d'où
+  $\mu_{\mathrm{ML}}=\frac1N\sum_ny_n$ (fraction de 1 ; preuve : question~4, section~6). C'est ainsi que Naive Bayes estime
+  $P(\text{Spam})$. Si $\mu=\hat y(\vx_n)$ est prédit par un classifieur, cette NLL est la \emph{binary cross-entropy}.
+  \item \textbf{Gaussienne} ($y_n=f_{\vtheta}(\vx_n)+\epsilon_n$, $\epsilon_n\sim\Nc(0,\sigma^2)$ i.i.d.) :
+  $\NLL(\vtheta)=\frac1{2\sigma^2}\sum_n\bigl(y_n-f_{\vtheta}(\vx_n)\bigr)^2+\text{const}$ : la minimiser, c'est faire des
+  \emph{least squares} (C4). Sans entrées : $\mu_{\mathrm{ML}}=\frac1N\sum_nx_n$, $\sigma^2_{\mathrm{ML}}=\frac1N\sum_n(x_n-\mu_{\mathrm{ML}})^2$.
+  \item \textbf{Categorical} (classifieur softmax, $p_k(\vx;\vtheta)=e^{z_k}/\sum_je^{z_j}$) : la likelihood d'un exemple
+  $(\vx_n,y_n)$ est la probabilité donnée à la vraie classe ; avec la cible one-hot $t_{nk}$ ($=1$ si $y_n=k$),
+  \[\NLL(\vtheta)=-\sum_{n=1}^N\log p_{y_n}(\vx_n;\vtheta)=-\sum_{n=1}^N\sum_{k=1}^Kt_{nk}\log p_k(\vx_n;\vtheta)\quad\text{: la cross-entropy loss.}\]
+  Entraîner un classifieur softmax par cross-entropy, c'est faire un MLE. Exemple : sortie $(0{,}81;\,0{,}15;\,0{,}04)$ ; vraie
+  classe 1 : loss $-\ln0{,}81\approx0{,}21$ ; vraie classe 2 : $-\ln0{,}15\approx1{,}90$.
+\end{itemize}
+\end{proposition}
+
+\section*{4. Naive Bayes}
+
+\begin{definition}[Naive Bayes classifier]\label{C5:nb}
+Label $y$ ; features binaires $\vx=(x_1,\dots,x_d)$ ($x_i=1$ si le mot $i$ apparaît). Bayes' rule : $p(y|\vx)\propto p(y)\,p(\vx|y)$,
+mais la table $p(\vx|y)$ a $2^d$ lignes par classe : inestimable.
+\begin{itemize}
+  \item \textbf{Naive assumption} : features conditionnellement indépendantes sachant la classe (\ref{C5:indep}),
+  $p(\vx|y)=\prod_{i=1}^dp(x_i|y)$ : $d$ nombres par classe. Fausse (« free » et « money » vont ensemble), mais efficace.
+  \item \textbf{Training $=$ compter} (MLE de Bernoulli, \ref{C5:losses}) : $p(y)=\dfrac{N_y}{N}$, $p(x_i=1|y)=\dfrac{N_{iy}}{N_y}$, avec
+  $N_y$ = nombre d'exemples de classe $y$ et $N_{iy}$ = nombre de ceux-ci où $x_i=1$.
+  \item \textbf{Prediction} : $\hat y=\argmax_y\,p(y)\prod_ip(x_i|y)$ ; avec beaucoup de features, sommer les logs (underflow) :
+  $\hat y=\argmax_y\bigl[\log p(y)+\sum_i\log p(x_i|y)\bigr]$.
+  \item Naive Bayes modélise $p(y,\vx)=p(y)\prod_ip(x_i|y)$ (comment chaque classe génère les données) : \emph{generative model}.
+  Un réseau classifieur modélise seulement $p(y|\vx)$ : \emph{discriminative model}.
+\end{itemize}
+\end{definition}
+
+\begin{methode}[Méthode : Naive Bayes à la main (annales 2024 et 2025)]
+\begin{enumerate}
+  \item \textbf{Priors} : compter les exemples de chaque classe, $p(y)=N_y/N$.
+  \item \textbf{Likelihoods} : pour chaque classe $y$, ne garder \emph{que ses lignes} et compter les $1$ de chaque colonne :
+  $p(x_i=1|y)=N_{iy}/N_y$. Tableau : une ligne par classe, une colonne par feature. Dans un énoncé,
+  « $P(x_i\,|\,\text{classe})$ » désigne $P(x_i=1\,|\,\text{classe})$.
+  \item \textbf{Score} de chaque classe pour le nouveau $\vx$ : $s(y)=p(y)\prod_ip(x_i|y)$, le facteur de la feature $i$ étant
+  $p(x_i=1|y)$ si $x_i=1$, et $\bm{1-p(x_i=1|y)}$ si $x_i=0$.
+  \item \textbf{Comparer} : $\hat y$ = classe du plus grand score. Normaliser \emph{seulement si le posterior est demandé} :
+  $p(y|\vx)=s(y)/\sum_{y'}s(y')$.
+  \item \textbf{Facteur nul} : un seul facteur à $0$ donne $s(y)=0$, la classe est éliminée quoi que disent les autres
+  features. Si \emph{tous} les scores sont nuls, le posterior est $\frac00$ : Laplace smoothing (\ref{C5:laplace}).
+  \item Si l'\textbf{entropie de la distribution des classes} est demandée (annale 2025) : $H=-\sum_yp(y)\log_2p(y)$ bits (voir C7).
+\end{enumerate}
+\end{methode}
+
+\begin{exemple}[spam, slide 27]\label{C5:ex-spam}
+\mbox{}\par\smallskip
+{\small
+\begin{tabular}{ccccl}
+\toprule
+Email&Free&Win&Money&Class\\\midrule
+01&1&1&1&Spam\\
+02&1&0&1&Spam\\
+03&0&1&0&Ham\\
+04&0&0&0&Ham\\\bottomrule
+\end{tabular}}
+\hfill
+\begin{minipage}{0.62\linewidth}
+Priors : $P(\text{Spam})=P(\text{Ham})=\frac24=0{,}5$. Likelihoods :
+
+\smallskip
+{\small\begin{tabular}{lccc}
+\toprule
+&Free&Win&Money\\\midrule
+$P(\cdot=1\,|\,\text{Spam})$&$\frac22=1$&$\frac12$&$\frac22=1$\\[2pt]
+$P(\cdot=1\,|\,\text{Ham})$&$\frac02=0$&$\frac12$&$\frac02=0$\\\bottomrule
+\end{tabular}}
+\end{minipage}
+
+\smallskip
+Nouvel email $\vx=(1,1,1)$ : Spam $0{,}5\times1\times0{,}5\times1=0{,}25$ ; Ham $0{,}5\times0\times0{,}5\times0=0$. Donc
+$P(\text{Spam}|\vx)=\frac{0{,}25}{0{,}25+0}=1$ : spam.
+
+Variante avec une feature à $0$ (calcul fait pour la fiche), $\vx=(1,0,1)$ : le facteur de Win devient $1-\frac12$.
+Spam $0{,}5\times1\times(1-0{,}5)\times1=0{,}25$ ; Ham $0{,}5\times0\times(1-0{,}5)\times0=0$ : spam.
+\end{exemple}
+
+\begin{remarque}[zero count et Laplace smoothing, slide 30]\label{C5:laplace}
+Dans \ref{C5:ex-spam}, « Free » n'apparaît dans aucun ham : tout email contenant « free » reçoit $P(\text{Ham}|\vx)=0$ (et
+$\log0=-\infty$). \textbf{Laplace smoothing} : ajouter 1 à chaque compte,
+\[p(x_i=1|y)=\frac{N_{iy}+1}{N_y+2}\quad\text{(jamais $0$ ni $1$)},\qquad\text{ex. }P(\text{Free}=1|\text{Ham})=\frac{0+1}{2+2}=0{,}25.\]
+Une fois tout lissé, $\vx=(1,1,1)$ donne $P(\text{Spam}|\vx)=0{,}9$ au lieu de $1$ (calcul fait pour la fiche).
+\end{remarque}
+
+\begin{remarque}[mise à jour mot par mot, décision, limites ; slides 29--30]\label{C5:nb-rem}
+Compléments.
+\begin{itemize}
+  \item Le posterior après le mot $i-1$ est le prior du mot $i$ :
+  $p(y|x_1,\dots,x_i)\propto p(y|x_1,\dots,x_{i-1})\,p(x_i|y)$. Exemple : prior $p(\text{spam})=0{,}40$ ; on lit « free », de
+  likelihoods $0{,}60$ (spam) et $0{,}05$ (ham) ; alors
+  $p(\text{spam}|\text{free})=\frac{0{,}40\times0{,}60}{0{,}40\times0{,}60+0{,}60\times0{,}05}\approx0{,}89$.
+  \item Décision : plus grand posterior, ou seuil prudent ($p(\text{spam}|\vx)>0{,}99$) si les erreurs n'ont pas le même coût.
+  Limites : features corrélées comptées deux fois (trop confiant) ; zero counts.
+\end{itemize}
+\end{remarque}
+
+\section*{5. Gaussienne, Gaussian mixture models et algorithme EM}
+
+\begin{definition}[Gaussian distribution]\label{C5:gauss}
+Cas 1-D, puis vecteur.
+\begin{itemize}
+  \item 1-D : $X\sim\Nc(\mu,\sigma^2)$ a pour PDF $f_X(x)=\dfrac1{\sigma\sqrt{2\pi}}\,e^{-(x-\mu)^2/2\sigma^2}$ ; $\E[X]=\mu$,
+  $\Var[X]=\sigma^2$.
+  \item Vecteur $\bm X=(X_1,\dots,X_n)^\T$ de mean vector $\vmu=\E[\bm X]$ et de covariance matrix $\mSigma$,
+  $\Sigma_{ij}=\Cov(X_i,X_j)$ : il est gaussien, $\bm X\sim\Nc(\vmu,\mSigma)$, si sa PDF est
+  \[\Nc(\vx\,|\,\vmu,\mSigma)=\frac1{\sqrt{(2\pi)^n\abs{\mSigma}}}\exp\Bigl(-\frac12(\vx-\vmu)^\T\mSigma^{-1}(\vx-\vmu)\Bigr),\qquad\mSigma\text{ symétrique définie positive}.\]
+  \item Lignes de niveau : ellipses centrées en $\vmu$ ; axes = eigenvectors de $\mSigma$, longueurs = eigenvalues (C2).
+\end{itemize}
+\end{definition}
+
+\begin{horscours}[transformation affine d'une gaussienne avec bruit gaussien ; annale 2025, ex.~4]\label{C5:affine}
+% Slide 32 de la Lecture 5 : seulement « convenient algebra (closed-form MLE, Gaussian marginals and conditionals) ».
+% La formule ci-dessous ne figure dans aucune slide (recherche faite dans L1 à L8) : résultat standard, hors cours.
+Résultat standard, \textbf{absent des slides}, mais demandé à l'annale 2025. Soient $\bm X\sim\Nc(\vmu_X,\mSigma_X)$ dans $\R^n$,
+$\mA\in\R^{m\times n}$, $\vb\in\R^m$ et $\veps\sim\Nc(\vzero,\mSigma_\varepsilon)$ dans $\R^m$, \textbf{indépendant} de $\bm X$. Alors
+\[\bm Y=\mA\bm X+\vb+\veps\ \sim\ \Nc\bigl(\mA\vmu_X+\vb,\ \ \mA\mSigma_X\mA^\T+\mSigma_\varepsilon\bigr).\]
+Sans bruit : $\mA\bm X+\vb\sim\Nc(\mA\vmu_X+\vb,\mA\mSigma_X\mA^\T)$ ; en 1-D : $aX+b\sim\Nc(a\mu+b,a^2\sigma^2)$.
+\begin{itemize}
+  \item Pourquoi $\bm Y$ reste gaussien : une transformation linéaire (ou affine) d'un vecteur gaussien est gaussienne (« linear
+  transformations preserve normality »), et la somme de gaussiennes indépendantes est gaussienne.
+  \item Où on le rencontre : c'est le modèle $y_n=f_{\vtheta}(\vx_n)+\epsilon_n$ de \ref{C5:losses} avec $f$ affine, donc la
+  \emph{linear regression}, et plus largement les modèles probabilistes (latent variable models, C8).
+\end{itemize}
+\end{horscours}
+\begin{idee}
+Linéarité de $\E$ et $\E[\veps]=\vzero$ ; $\Cov(\mA\bm X)=\mA\,\Cov(\bm X)\,\mA^\T$ ; par indépendance, les covariances de $\mA\bm X$
+et de $\veps$ s'ajoutent.
+\end{idee}
+
+\begin{methode}[Méthode : loi de $\bm Y=\mA\bm X+\vb+\veps$]
+\begin{enumerate}
+  \item Écrire la formule : $\bm Y\sim\Nc(\mA\vmu_X+\vb,\ \mA\mSigma_X\mA^\T+\mSigma_\varepsilon)$.
+  \item Moyenne : produit $\mA\vmu_X$, puis ajouter $\vb$ (le bruit, de moyenne nulle, ne change rien).
+  \item Covariance en deux produits : $\mA\mSigma_X$, puis $(\mA\mSigma_X)\mA^\T$ ; ajouter $\mSigma_\varepsilon$.
+  \item Contrôle : la covariance obtenue est \textbf{symétrique}, à diagonale positive.
+\end{enumerate}
+\end{methode}
+
+\begin{exemple}[calcul $2\times2$, rédigé pour la fiche]\label{C5:ex-affine}
+$\vmu_X=\begin{pmatrix}2\\-1\end{pmatrix}$, $\mSigma_X=\begin{pmatrix}3&1\\1&2\end{pmatrix}$,
+$\mA=\begin{pmatrix}2&0\\1&1\end{pmatrix}$, $\vb=\begin{pmatrix}1\\0\end{pmatrix}$,
+$\mSigma_\varepsilon=\begin{pmatrix}1&0\\0&2\end{pmatrix}$.
+\[\mA\vmu_X+\vb=\begin{pmatrix}4\\1\end{pmatrix}+\begin{pmatrix}1\\0\end{pmatrix}=\begin{pmatrix}5\\1\end{pmatrix},\quad
+\mA\mSigma_X=\begin{pmatrix}6&2\\4&3\end{pmatrix},\quad
+\mA\mSigma_X\mA^\T=\begin{pmatrix}6&2\\4&3\end{pmatrix}\begin{pmatrix}2&1\\0&1\end{pmatrix}=\begin{pmatrix}12&8\\8&7\end{pmatrix}.\]
+Donc $\bm Y\sim\Nc\Bigl(\begin{pmatrix}5\\1\end{pmatrix},\begin{pmatrix}13&8\\8&9\end{pmatrix}\Bigr)$ (covariance symétrique, comme attendu).
+\end{exemple}
+
+\begin{definition}[Gaussian mixture model et latent variable]\label{C5:gmm}
+Un \emph{Gaussian mixture model} (GMM, mélange gaussien) mélange $K$ gaussiennes, les \emph{components}, de poids $\pi_k$ :
+\[p(\vx\,|\,\vtheta)=\sum_{k=1}^K\pi_k\,\Nc(\vx\,|\,\vmu_k,\mSigma_k),\qquad\pi_k\ge0,\quad\sum_k\pi_k=1,\quad\vtheta=\{\vmu_k,\mSigma_k,\pi_k\}_{k=1}^K.\]
+\textbf{Latent variable} (variable cachée) : $\vz=(z_1,\dots,z_K)^\T$ one-hot, $z_k=1$ si le component $k$ a produit $\vx$ ; jamais
+observée. Récit génératif : (1) choisir un component, $p(z_k=1)=\pi_k$ ; (2) tirer $\vx$ selon
+$p(\vx|z_k=1)=\Nc(\vx|\vmu_k,\mSigma_k)$. La sum rule sur $\vz$ redonne $p(\vx)=\sum_kp(z_k=1)\,p(\vx|z_k=1)$.
+
+En 1-D, $\mSigma_k$ est la \textbf{variance} $\sigma_k^2$ ; exemple des slides :
+$0{,}5\,\Nc(x|{-2},\frac12)+0{,}2\,\Nc(x|1,2)+0{,}3\,\Nc(x|4,1)$.
+\end{definition}
+
+\begin{proposition}[Responsibilities]\label{C5:resp}
+Quel component a produit $\vx_n$ ? Bayes' rule (\ref{C5:bayes}), prior $\pi_k$, likelihood $\Nc(\vx_n|\vmu_k,\mSigma_k)$ :
+\[r_{nk}:=p(z_{nk}=1\,|\,\vx_n)=\frac{\pi_k\,\Nc(\vx_n\,|\,\vmu_k,\mSigma_k)}{\sum_{j=1}^K\pi_j\,\Nc(\vx_n\,|\,\vmu_j,\mSigma_j)}\qquad\text{(dénominateur : $p(\vx_n)$)}.\]
+$r_{nk}$ est la \emph{responsibility} du component $k$ pour $\vx_n$ ; $\sum_kr_{nk}=1$ : une \emph{soft assignment} du point aux
+clusters (une probabilité, pas un label dur).
+\end{proposition}
+
+\begin{exemple}[responsibilities, slide 36]\label{C5:ex-resp}
+Mélange de \ref{C5:gmm}, point $x=-1$ :
+$\Nc(-1|{-2},\frac12)=\frac1{\sqrt{2\pi\cdot0{,}5}}\,e^{-1/(2\cdot0{,}5)}\approx0{,}2076$ ;
+$\Nc(-1|1,2)=\frac1{\sqrt{2\pi\cdot2}}\,e^{-4/(2\cdot2)}\approx0{,}1038$ ; $\Nc(-1|4,1)\approx10^{-6}$.
+Produits $\pi_k\Nc$ : $0{,}1038$ ; $0{,}0208$ ; $\approx0$ ; somme $0{,}1245$. D'où $\vr=(0{,}83;\,0{,}17;\,0{,}00)$. De même,
+$x=3$ donne $\vr=(0{,}00;\,0{,}22;\,0{,}78)$.
+\end{exemple}
+
+\begin{proposition}[Algorithme EM pour un GMM, slides 37--38]\label{C5:em}
+But : maximiser la log-likelihood $\log p(\mX|\vtheta)=\sum_n\log\sum_k\pi_k\Nc(\vx_n|\vmu_k,\mSigma_k)$.
+EM (Expectation--Maximization) alterne :
+\begin{enumerate}[label=\textbf{S\arabic*.}]
+  \item Initialiser $\vmu_k,\mSigma_k,\pi_k$.
+  \item \textbf{E-step} : avec les paramètres courants, responsibilities $r_{nk}$ de chaque point (\ref{C5:resp}), et
+  $N_k=\sum_{n=1}^Nr_{nk}$.
+  \item \textbf{M-step} : MLE gaussien pondéré, les $r_{nk}$ étant fixés (le point $n$ compte avec le poids $r_{nk}$ dans le cluster $k$) :
+  \[\vmu_k=\frac1{N_k}\sum_{n=1}^Nr_{nk}\vx_n,\qquad\mSigma_k=\frac1{N_k}\sum_{n=1}^Nr_{nk}(\vx_n-\vmu_k)(\vx_n-\vmu_k)^\T,\qquad\pi_k=\frac{N_k}{N},\]
+  puis retour en S2.
+\end{enumerate}
+Une itération \textbf{ne fait jamais décroître la likelihood} ; EM converge vers un maximum \emph{local} : le résultat dépend de
+l'initialisation. Même schéma pour les hidden Markov models (C6).
+
+Pourquoi EM (slide 43) : le log d'une somme n'a pas de maximiseur en forme close. Annuler le gradient donne
+$\vmu_k=\frac{\sum_nr_{nk}\vx_n}{\sum_nr_{nk}}$, qui n'est pas une solution car $r_{nk}$ dépend lui-même de tous les paramètres : EM
+fige les $r_{nk}$ (E-step), résout le problème devenu facile (M-step), et recommence.
+\end{proposition}
+
+\begin{methode}[Méthode : une E-step et une M-step à la main (1-D, $\mSigma_k=\sigma_k^2$)]
+\begin{enumerate}
+  \item \textbf{E-step.} Un tableau, une ligne par point $x_n$ : produits
+  $a_{nk}=\pi_k\,\dfrac1{\sigma_k\sqrt{2\pi}}\,e^{-(x_n-\mu_k)^2/2\sigma_k^2}$ (avec $\frac1{\sqrt{2\pi}}\approx0{,}3989$), somme
+  $p(x_n)=\sum_ka_{nk}$, puis $r_{nk}=a_{nk}/p(x_n)$. Contrôle : chaque \emph{ligne} de $r$ somme à 1.
+  \item $N_k=\sum_nr_{nk}$ (somme de la colonne $k$). Contrôle : $\sum_kN_k=N$.
+  \item \textbf{M-step.} $\pi_k=\dfrac{N_k}{N}$ ; $\mu_k=\dfrac{\sum_nr_{nk}x_n}{N_k}$ ; puis, avec le \emph{nouveau} $\mu_k$,
+  $\sigma_k^2=\dfrac{\sum_nr_{nk}(x_n-\mu_k)^2}{N_k}=\dfrac{\sum_nr_{nk}x_n^2}{N_k}-\mu_k^2$.
+  \item Log-likelihood (si demandée) : $\sum_n\ln p(x_n)$ ; elle augmente à chaque itération. Exercice complet : fiche GMM.
+\end{enumerate}
+\end{methode}
+
+\section*{6. Questions de révision}
+
+Les 8 Review Questions de la slide 41 ; réponses de l'annexe B (slides 44--45), condensées.
+\begin{enumerate}
+  \item \textbf{Pourquoi la moyenne de $B$ gradients de mini-batch a-t-elle une variance plus petite qu'un seul ? De combien ?}
+  Par indépendance, $\Var[\frac1B\sum_bX_b]=\frac1{B^2}\sum_b\Var[X_b]=\frac{\Var[X]}B$ : variance divisée par $B$, écart-type
+  par $\sqrt B$ ; moyenne inchangée (\ref{C5:esp}).
+  \item \textbf{Exemple Turing : rapport $p(T|F)/p(T)$ avant LeCun (67 lauréats, 1 Français) ? Pourquoi l'interpréter avec prudence ?}
+  $p(F|T)=\frac1{67}\approx0{,}0149$, $p(F)\approx0{,}0084$ : rapport $\approx1{,}8$. Prudence : une seule personne
+  le fait passer de $1{,}8$ à $2{,}9$ ; corrélation, pas causalité ; dépend de la population de référence ; le posterior reste
+  minuscule ($\approx3\cdot10^{-8}$).
+  \item \textbf{Pourquoi minimiser l'erreur quadratique revient-il à un maximum likelihood ? Sous quel modèle de bruit ?}
+  Bruit gaussien i.i.d. : $y_n=f_{\vtheta}(\vx_n)+\epsilon_n$, $\epsilon_n\sim\Nc(0,\sigma^2)$, donc
+  $\NLL(\vtheta)=\frac1{2\sigma^2}\sum_n(y_n-f_{\vtheta}(\vx_n))^2+\text{const}$ (\ref{C5:losses}).
+  \item \textbf{Montrer que $\mu_{\mathrm{ML}}=\frac1N\sum_ny_n$ pour des données de Bernoulli.}
+  $\NLL(\mu)=-\sum_n[y_n\log\mu+(1-y_n)\log(1-\mu)]$. Avec $S=\sum_ny_n$ :
+  $\frac{\mathrm d\NLL}{\mathrm d\mu}=-\frac S\mu+\frac{N-S}{1-\mu}=0\Rightarrow(1-\mu)S=\mu(N-S)\Rightarrow\mu_{\mathrm{ML}}=\frac SN$.
+  \item \textbf{Quelle hypothèse rend Naive Bayes « naïf » ? Pourquoi est-elle nécessaire ?}
+  L'indépendance conditionnelle des features sachant la classe, $p(\vx|y)=\prod_ip(x_i|y)$ ; fausse en pratique. Nécessaire :
+  la table complète $p(\vx|y)$ a $2^d-1$ entrées par classe, inestimable ; avec l'hypothèse, $d$.
+  \item \textbf{Pourquoi un zero count pose-t-il problème, et que fait le Laplace smoothing ?}
+  Un facteur $p(x_i|y)=0$ (mot jamais vu dans la classe $y$) annule le produit : $p(y|\vx)=0$ quoi que disent les autres
+  mots. Laplace : $p(x_i=1|y)=\frac{N_{iy}+1}{N_y+2}$, jamais $0$ ni $1$ (\ref{C5:laplace}).
+  \item \textbf{Quelle est la latent variable d'un GMM ? Pourquoi les responsibilities sont-elles un posterior ?}
+  $\vz$, indice one-hot du component qui a généré $\vx$. $r_{nk}=p(z_{nk}=1|\vx_n)$ vient de Bayes' rule avec le prior $\pi_k$
+  et la likelihood $\Nc(\vx_n|\vmu_k,\mSigma_k)$ : c'est le posterior de $\vz$ après observation de $\vx_n$.
+  \item \textbf{Que calcule l'E-step ? Et la M-step ?}
+  E-step : les responsibilities $r_{nk}$ avec les paramètres courants (soft assignment). M-step : à $r_{nk}$ fixés,
+  $\vmu_k,\mSigma_k,\pi_k$ par MLE pondéré (moyennes et covariances pondérées, $\pi_k=N_k/N$).
+\end{enumerate}
+
+\begin{piege}
+\begin{itemize}
+  \item $\Nc(\mu,\sigma^2)$ : le second paramètre est la \emph{variance} ; préfacteur $\frac1{\sigma\sqrt{2\pi}}=\frac1{\sqrt{2\pi\sigma^2}}$.
+  \item Additivité des variances : seulement sous indépendance ; $\Var[aX]=a^2\Var[X]$. Une PDF peut dépasser 1.
+  \item NLL et log-likelihood : logarithme népérien ; entropie en bits : $\log_2$ (C7).
+  \item Naive Bayes : ne pas oublier le prior ; feature à $0$ $\to$ facteur $1-p(x_i=1|y)$ (ne pas la sauter) ; diviser par
+  $N_y$, pas par $N$ ; scores non normalisés ; Laplace : $+1$ en haut, $+2$ en bas.
+  \item $\Cov(\mA\bm X+\vb)=\mA\mSigma\mA^\T$ (ni $\mA\mSigma$, ni $\mA^2\mSigma$) ; $\vb$ ne change pas la covariance ; le bruit
+  indépendant \emph{ajoute} $\mSigma_\varepsilon$.
+  \item Responsibilities : ne pas oublier $\pi_k$, ni le préfacteur $\frac1{\sigma_k}$ si les variances diffèrent ; ce sont les
+  \emph{lignes} de $(r_{nk})$ qui somment à 1. M-step : diviser par $N_k$ (non entier), pas par $N$ ; $\sigma_k^2$ avec le
+  \emph{nouveau} $\mu_k$.
+  \item EM donne un maximum local ; une log-likelihood qui baisse dans un calcul à la main signale une erreur.
+\end{itemize}
+\end{piege}
+
+\begin{liens}
+\begin{itemize}
+  \item Bayes' rule sert trois fois : exemple Turing (\ref{C5:turing}), Naive Bayes (\ref{C5:nb}), responsibilities (\ref{C5:resp}).
+  \item \textbf{C2} : eigenvectors de $\mSigma$ = axes des ellipses. \textbf{C3}, \textbf{C4} : back-propagation et gradient
+  descent minimisent la NLL de \ref{C5:losses} ; least squares ; bruit de SGD (\ref{C5:usages}) ; MAP = régularisation.
+  \item \textbf{C6} : conditional independence $\to$ Markov property ; $\vz$ caché devient une chaîne de Markov (HMM) ; la mise à
+  jour mot par mot (\ref{C5:nb-rem}) est l'étape de correction du filtering.
+  \item \textbf{C7} : NLL d'un classifieur = cross-entropy ; entropie des classes. \textbf{C8} : un VAE rend $\vz$ continu.
+\end{itemize}
+\end{liens}
+
+\end{document}

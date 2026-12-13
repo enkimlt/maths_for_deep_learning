@@ -1,0 +1,229 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales -------------------------------------
+\newcommand{\CE}{\mathrm{CE}}
+\newcommand{\IG}{\mathrm{IG}}
+\newcommand{\lb}{\log_2}
+% L'énoncé du TD6 est découpé en « Part 1 » ... « Part 5 » : même présentation que l'environnement exo.
+\newcounter{partie}
+\newenvironment{partie}[1][]{\refstepcounter{partie}\par\medskip
+  \noindent{\large\bfseries Part~\thepartie}\ifx\relax#1\relax\else~{\large\bfseries -- #1}\fi\par\nopagebreak\smallskip}{\par}
+\newcommand{\qn}[1]{\textbf{(#1)}}
+\newcommand{\en}[1]{{\NoAutoSpacing #1}}% texte anglais : pas d'espace avant ? et :
+\newenvironment{ql}{\begin{itemize}[leftmargin=2.3em,labelsep=0.4em,topsep=1pt,itemsep=0pt]}{\end{itemize}}
+
+\begin{document}
+\fiche{TD6}{Théorie de l'information}{Information theory in machine learning: the mail filter}
+
+\textit{À lire avant de chercher le TD. Renvois : « C7.9 » = fiche C7, énoncé n°9 ; « méthode B » = encadré vert de
+la fiche C7. Fiches associées : \textbf{C7} (et C5 pour le maximum likelihood). Tous les logarithmes sont en base 2
+(bits).}
+
+\medskip
+\textbf{Les données (à garder sous les yeux).} 16 emails, trois classes $Y\in\{\text{Spam},\text{Promo},\text{Personal}\}$,
+deux features binaires : $L=1$ si l'email contient un lien, $D=1$ s'il contient le mot « discount ».
+\begin{center}\small
+\begin{tabular}{cc|ccc|c}
+\toprule
+$L$ & $D$ & Spam & Promo & Personal & total\\\midrule
+1 & 1 & 4 & 2 & 0 & 6\\
+1 & 0 & 2 & 0 & 0 & 2\\
+0 & 1 & 0 & 2 & 0 & 2\\
+0 & 0 & 2 & 0 & 4 & 6\\\midrule
+\multicolumn{2}{c|}{total} & 8 & 4 & 4 & 16\\\bottomrule
+\end{tabular}
+\qquad
+\begin{tabular}{l}
+Valeurs utiles :\\
+$\lb3\approx1{,}585$, \ $\lb5\approx2{,}322$\\
+$H(\frac13)=H(\frac23)\approx0{,}918$\\
+$H(\frac14)=H(\frac34)\approx0{,}811$\\
+$H(\frac12)=1$, \ $H(\frac12,\frac14,\frac14)=1{,}5$
+\end{tabular}
+\end{center}
+Chaque partie réutilise les résultats des précédentes : garder une trace propre de $H(Y)$, $H(Y\mid D)$, des feuilles
+de l'arbre. Calculatrice : $\lb x=\ln x/\ln 2$ (C7, méthode A).
+
+% =================================================================
+\begin{partie}[\en{How much information does a label carry?}]
+\outils Self-information $I(y)=-\lb P(y)$ (C7.1) ; entropy et méthode A (C7.3) ; bornes $0\le H\le\lb K$ (C7.4) ;
+compter les questions yes/no (C7.2) ; longueur d'un mot de code $=-\lb$ de la probabilité (C7.18).
+
+\meth 
+\begin{ql}
+  \item[\qn{a}] $P(Y)$ se lit sur la ligne « total » : effectif de la classe divisé par 16.
+  \item[\qn{b}] Les trois
+probabilités sont des puissances de $\frac12$ : les $I(y)$ sont entiers, pas besoin de calculatrice, et
+$H(Y)=\sum_yP(y)I(y)$.
+  \item[\qn{c}] Poser d'abord la question sur la classe la plus probable ; le mot de code d'une
+classe est la suite de ses réponses (yes $=0$, no $=1$) ; longueur moyenne $=\sum_yP(y)\times{}$longueur du mot.
+  \item[\qn{d}] Distribution uniforme sur $K$ classes : $H=\lb K$.
+\end{ql}
+
+\indic 
+\begin{ql}
+  \item[\qn{c}] Un code atteint $H(Y)$ exactement quand chaque mot a pour longueur $-\lb P(y)$, ce qui est possible
+ici car les probabilités sont des puissances de $\frac12$.
+\end{ql}
+
+\rep 
+\begin{ql}
+  \item[\qn{a}] $P(Y)=(\frac12,\frac14,\frac14)$ ; $I(\text{Spam})=1$ bit, $I(\text{Promo})=I(\text{Personal})=2$ bits ;
+les plus « surprenantes » sont Promo et Personal, à égalité.
+  \item[\qn{b}] $H(Y)=1{,}5$ bits.
+  \item[\qn{c}] Par exemple Spam $=\texttt{0}$, Promo $=\texttt{10}$, Personal $=\texttt{11}$ : longueur moyenne $1{,}5$ bits
+$=H(Y)$.
+  \item[\qn{d}] $\lb3\approx1{,}585$ bits.
+\end{ql}
+
+\emph{Remarque sur l'énoncé.} La question (a) demande « which class » au singulier, mais deux classes sont à égalité.
+% À VÉRIFIER : TD6 Part 1(a), « Which class is the most surprising? » : Promo et Personal ont la même probabilité 1/4.
+\end{partie}
+
+% =================================================================
+\begin{partie}[\en{Which feature tells us the most about the class?}]
+\outils Joint et conditional entropy (C7.7) ; chain rule et $H(Y\mid D)\le H(Y)$ (C7.8) ; mutual information et son
+diagramme de Venn (C7.9) ; méthode B ; exemple pluie/parapluie (C7.10).
+
+\meth Construire d'abord la table de contingence $Y\times D$ en additionnant les lignes de même $D$ : $D=1$ regroupe
+les lignes $(L,D)=(1,1)$ et $(0,1)$, $D=0$ les deux autres. Puis dérouler la méthode B.
+\begin{ql}
+  \item[\qn{a}] Diviser chaque ligne par \emph{son} total (8), calculer son entropy, puis pondérer par $\frac8{16}$.
+  \item[\qn{b}] La loi jointe a six cases (effectif$/16$), dont deux nulles ; $H(D)$ vient des totaux de ligne.
+  \item[\qn{d}] Dans le diagramme : $H(Y\mid D)$ à gauche, $I(Y;D)$ au centre, $H(D\mid Y)=H(D)-I(Y;D)$ à droite, la réunion
+vaut $H(Y,D)$. On choisit la feature de plus grande mutual information.
+\end{ql}
+
+\indic Pour contrôler les valeurs données sur $L$ : $L=1$ donne les effectifs $(6,2,0)$ et $L=0$ donne $(2,2,4)$.
+
+\rep 
+\begin{ql}
+  \item[\qn{a}] $P(Y\mid D=1)=(\frac12,\frac12,0)$ et $P(Y\mid D=0)=(\frac12,0,\frac12)$ ;
+$H(Y\mid D=1)=H(Y\mid D=0)=1$ bit ; $H(Y\mid D)=1$ bit.
+  \item[\qn{b}] $H(Y,D)=2$ bits (quatre cases à $\frac14$) ; $H(D)=1$ bit ; $2=1+1$.
+  \item[\qn{c}] $I(Y;D)=1{,}5-1=0{,}5$ bit.
+  \item[\qn{d}] Venn : $H(Y\mid D)=1$, $I(Y;D)=0{,}5$, $H(D\mid Y)=0{,}5$, réunion $2$ bits. Pour $L$ :
+$H(Y\mid L)=\frac12\times0{,}811+\frac12\times1{,}5\approx1{,}156$ et $I(Y;L)\approx0{,}344$. Le filtre utilise
+d'abord $D$ ($0{,}5>0{,}344$).
+\end{ql}
+\end{partie}
+
+% =================================================================
+\begin{partie}[\en{Growing a decision tree}]
+\outils Information gain et ID3 (C7.11) ; méthode C ; exemple Outlook/Wind dans la méthode C.
+
+\meth 
+\begin{ql}
+  \item[\qn{a}] À la racine, $H(\text{parent})=H(Y)$ et la moyenne pondérée des children est $H(Y\mid\text{feature})$ :
+tout a déjà été calculé en Part 2.
+  \item[\qn{b}] Dans une branche, le parent est la branche : 8 emails, on recalcule
+$H(\text{parent})$ avec eux seuls, puis on splitte sur $L$ (poids $\frac68$ et $\frac28$).
+  \item[\qn{c}] Les quatre feuilles
+sont les quatre lignes $(L,D)$ de la table ; $Q(Y\mid\text{feuille})$ est la ligne divisée par son total.
+\end{ql}
+
+\indic 
+\begin{ql}
+  \item[\qn{b}] Branche $D=1$ : effectifs $(4,4,0)$, puis $L=1$ : $(4,2,0)$ et $L=0$ : $(0,2,0)$. Branche $D=0$ :
+$(4,0,4)$, puis $L=1$ : $(2,0,0)$ et $L=0$ : $(2,0,4)$. Une feuille pure a une entropy nulle.
+\end{ql}
+
+\rep 
+\begin{ql}
+  \item[\qn{a}] $\IG(D)=0{,}5$ bit, $\IG(L)\approx0{,}344$ bit : ce sont $I(Y;D)$ et $I(Y;L)$ ; on splitte la racine sur
+$D$.
+  \item[\qn{b}] Dans chaque branche, $H(\text{parent})=1$ et $\IG(L)=1-\frac68\times0{,}918\approx0{,}311$ bit.
+  \item[\qn{c}] Feuilles, dans l'ordre (Spam, Promo, Personal) :
+\end{ql}
+\begin{center}\small
+\begin{tabular}{l|cccc}
+feuille & $D=1,\ L=1$ & $D=1,\ L=0$ & $D=0,\ L=1$ & $D=0,\ L=0$\\\hline
+effectifs & $(4,2,0)$ & $(0,2,0)$ & $(2,0,0)$ & $(2,0,4)$\\
+$Q(Y\mid\text{feuille})$ & $(\frac23,\frac13,0)$ & $(0,1,0)$ & $(1,0,0)$ & $(\frac13,0,\frac23)$
+\end{tabular}
+\end{center}
+\end{partie}
+
+% =================================================================
+\begin{partie}[\en{How good are the predictions? (cross-entropy loss)}]
+\outils Cross-entropy et label one-hot (C7.13) ; méthode D ; perplexity (C7.15) ; plancher de la loss $H(Y\mid X)$
+(C7.12) ; lien avec le maximum likelihood (C7.14, voir C5).
+
+\meth 
+\begin{ql}
+  \item[\qn{a}] Trouver la feuille de l'email, puis $\CE=-\lb Q(\text{vraie classe})$ : un seul logarithme.
+  \item[\qn{b}] Perplexity $=2^{\CE}$ avec la $\CE$ en bits (c'est $\exp$ de la $\CE$ en nats, C7.15).
+  \item[\qn{c}] La loss d'un email d'entraînement ne dépend que de sa feuille et de sa classe : compter combien d'emails ont
+chaque valeur de loss, sommer, diviser par 16. Pour l'égalité avec $H(Y\mid D,L)$ : dans une feuille, $Q$ est la
+fréquence des classes, donc la moyenne de $-\lb Q(y)$ sur ses emails est l'entropy de la feuille.
+  \item[\qn{d}] Regarder $Q(\text{Personal})$ dans la feuille $D=1,\ L=1$.
+\end{ql}
+
+\indic 
+\begin{ql}
+  \item[\qn{c}] Seules deux feuilles sont impures ; $-\lb\frac23=\lb3-1$ et $-\lb\frac13=\lb3$.
+\end{ql}
+
+\rep 
+\begin{ql}
+  \item[\qn{a}] Spam : $-\lb\frac23\approx0{,}585$ bit ; Promo : $-\lb\frac13\approx1{,}585$ bits.
+  \item[\qn{b}] $2^{0{,}585}=1{,}5$ (c'est $1/Q(\text{Spam})$).
+  \item[\qn{c}] $\frac1{16}\bigl(8\times0{,}585+4\times1{,}585\bigr)=\frac34\lb3-\frac12\approx0{,}689$ bit
+$=H(Y\mid D,L)=\frac{12}{16}\times0{,}918$.
+  \item[\qn{d}] $-\lb0=+\infty$.
+\end{ql}
+\end{partie}
+
+% =================================================================
+\begin{partie}[\en{Comparing distributions (KL divergence)}]
+\outils Cross-entropy comme longueur moyenne de code (C7.13, C7.18) ; KL divergence (C7.16) ; $\CE=H+\mathrm{KL}$
+(C7.17) ; méthode D.
+
+\meth 
+\begin{ql}
+  \item[\qn{a}] Longueur des mots de l'ancien code : $2$, $1$, $2$ ; ce sont les $-\lb Q_1(y)$. On pondère par $P$,
+la distribution réelle de notre boîte.
+  \item[\qn{b}] Calculer la KL directement, $\sum_yP(y)\lb\frac{P(y)}{Q_1(y)}$, puis
+vérifier avec $\CE-H(P)$ où $H(P)=H(Y)$ vient de la Part 1.
+  \item[\qn{c}] Lire C7.17, conséquence (iii).
+\end{ql}
+
+\rep 
+\begin{ql}
+  \item[\qn{a}] $1{,}75$ bits par email : c'est $\CE(P,Q_1)$.
+  \item[\qn{b}] $\KL{P}{Q_1}=0{,}25$ bit, et $1{,}75=1{,}5+0{,}25$ :
+l'ancien code coûte $0{,}25$ bit de plus par email que le code optimal.
+  \item[\qn{c}] Le terme KL (la partie $H(P)$ est
+fixe).
+\end{ql}
+
+\emph{Piège.} Ici $\KL{Q_1}{P}$ vaut aussi $0{,}25$ bit, parce que $Q_1$ est $P$ avec deux classes échangées : c'est
+un hasard, la KL n'est pas symétrique en général (C7.16).
+\end{partie}
+
+% =================================================================
+\section*{Synthèse : type de question $\to$ méthode}
+\begin{center}\small\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.34\linewidth}X}
+\toprule
+\textbf{Type de question} & \textbf{Méthode}\\\midrule
+Self-information d'une classe & $I(y)=-\lb P(y)$ ; la classe la moins probable est la plus surprenante (C7.1).\\
+Entropy d'une distribution & Méthode A : $H=-\sum p\lb p$, $\lb x=\ln x/\ln2$, contrôle $0\le H\le\lb K$.\\
+Code binaire et longueur moyenne & Arbre de questions yes/no, classe la plus probable d'abord ; $\sum_yP(y)\ell(y)\ge H$, égalité si $\ell(y)=-\lb P(y)$.\\
+$H(Y\mid X)$ depuis des effectifs & Méthode B : normaliser chaque ligne, entropy de chaque ligne, moyenne pondérée par $n_x/n$.\\
+Joint entropy, chain rule & Méthode A sur les cases $n_{xy}/n$ ; contrôle $H(X,Y)=H(X)+H(Y\mid X)$ (C7.8).\\
+Mutual information, choix d'une feature & $I(X;Y)=H(Y)-H(Y\mid X)$ ; garder la feature de plus grande $I$ (C7.9).\\
+Information gain d'un split, arbre ID3 & Méthode C ; à la racine $\IG=I$ ; dans une branche, recalculer $H(\text{parent})$ (C7.11).\\
+Distribution prédite par une feuille & Fréquences des classes des exemples d'entraînement tombés dans la feuille.\\
+Cross-entropy d'un exemple & Label one-hot : $-\lb Q(\text{vraie classe})$ ; $Q=0$ donne $+\infty$ (méthode D).\\
+Perplexity & $2^{\CE}$ avec la $\CE$ en bits : nombre effectif de classes entre lesquelles le modèle hésite (C7.15).\\
+Cross-entropy moyenne d'un arbre sur ses données & Regrouper par (feuille, classe) ; elle vaut $H(Y\mid\text{features})$, le plancher de la loss (C7.12).\\
+Longueur moyenne avec un « mauvais » code & C'est $\CE(P,Q)=\sum_yP(y)\times\bigl(-\lb Q(y)\bigr)$ (C7.13).\\
+KL divergence & $\sum P\lb\frac PQ$, ou $\CE-H$ ; contrôle $\mathrm{KL}\ge0$ ; nombre de bits en trop (C7.16, C7.17).\\
+« Que réduit l'entraînement ? » & Seulement la KL : $H(P)$ est fixée par les labels (C7.17).\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}

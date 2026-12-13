@@ -1,0 +1,315 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales à la fiche --------------------------
+\providecommand{\vh}{\bm{h}}
+\providecommand{\vf}{\bm{f}}
+\providecommand{\ve}{\bm{e}}
+\providecommand{\vtheta}{\bm{\theta}}
+\providecommand{\vdelta}{\bm{\delta}}
+\providecommand{\mH}{\bm{H}}
+\providecommand{\mJ}{\bm{J}}
+\providecommand{\mK}{\bm{K}}
+\providecommand{\mR}{\bm{R}}
+\providecommand{\mPhi}{\bm{\Phi}}
+\providecommand{\sigm}{\operatorname{sigm}}
+\providecommand{\relu}{\operatorname{relu}}
+
+\begin{document}
+\fiche{C3}{Calcul vectoriel et back-propagation}{Vector calculus and back-propagation}
+
+\textit{Sources : Lecture 3, slides 5--46 ; TD3 et son lab (réseau de neurones simple) ; guide de révision. La question type de
+l'examen (annales 2024, ex.~4 et 2025, ex.~3) est traitée par la méthode de la section~2.}
+
+\textbf{Convention du cours (numerator layout).} Vecteurs colonnes ; le gradient d'une fonction scalaire est un vecteur \emph{ligne} ;
+le Jacobian de $\vf:\R^n\to\R^m$ est une matrice $m\times n$. Les notations $\nabla_{\vx}\vf$, $\frac{\mathrm d\vf}{\mathrm d\vx}$,
+$\pd{\vf}{\vx}$, $\mJ_{\vf}(\vx)$ désignent le même objet (« gradient (or Jacobian) », slides 13--14 ; l'annale 2025 écrit $\nabla g(\vx)$).
+
+\section*{1. Dérivée, dérivées partielles, gradient (rappels)}
+
+\begin{definition}[Dérivée, règles, Taylor series]\label{C3:derivee}
+Pour $f:\R\to\R$, la dérivée est la limite du \emph{difference quotient} (pente moyenne) :
+$f'(x)=\frac{\mathrm df}{\mathrm dx}:=\lim_{h\to0}\frac{f(x+h)-f(x)}{h}$ ; elle pointe dans la direction de \emph{steepest ascent}.
+Règles : $(fg)'=f'g+fg'$,\ \ $\bigl(\tfrac fg\bigr)'=\frac{f'g-fg'}{g^2}$,\ \ $(f+g)'=f'+g'$,\ \
+\textbf{chain rule} $(g\circ f)'(x)=g'(f(x))\,f'(x)$.
+Taylor polynomial de degré $n$ en $x_0$ : $T_n(x):=\sum_{k=0}^n\frac{f^{(k)}(x_0)}{k!}(x-x_0)^k$ ; Taylor series $T_\infty$ pour $f\in C^\infty$ ;
+$f$ est \emph{analytic} si $f=T_\infty$.
+\end{definition}
+
+\begin{definition}[Dérivée partielle, gradient]\label{C3:gradient}
+Soit $f:\R^n\to\R$. On fait varier une seule variable, les autres restant fixées :
+\[\pd{f}{x_i}=\lim_{h\to0}\frac{f(x_1,\dots,x_i+h,\dots,x_n)-f(\vx)}{h},\qquad
+\nabla_{\vx}f=\frac{\mathrm df}{\mathrm d\vx}=\begin{bmatrix}\pd{f}{x_1}&\cdots&\pd{f}{x_n}\end{bmatrix}\in\R^{1\times n}.\]
+Exemple (slide 10) : $f(x_1,x_2)=x_1^2x_2+x_1x_2^3$ donne $\nabla f=\begin{bmatrix}2x_1x_2+x_2^3&\ x_1^2+3x_1x_2^2\end{bmatrix}\in\R^{1\times2}$.
+\end{definition}
+
+\begin{proposition}[Règles pour les dérivées partielles]\label{C3:regles}
+Product rule, sum rule et chain rule gardent la même forme : $\pd{}{\vx}(fg)=\pd f{\vx}g+f\pd g{\vx}$,\ \
+$\pd{}{\vx}(f+g)=\pd f{\vx}+\pd g{\vx}$,\ \ $\pd{}{\vx}\,g(f(\vx))=\pd gf\,\pd f{\vx}$.
+Si $f(x_1,x_2)$ avec $x_1(t)$, $x_2(t)$ (une somme sur toutes les variables intermédiaires) :
+\[\frac{\mathrm df}{\mathrm dt}=\begin{bmatrix}\pd f{x_1}&\pd f{x_2}\end{bmatrix}\begin{bmatrix}\pd{x_1}{t}\\[2pt]\pd{x_2}{t}\end{bmatrix}
+=\pd f{x_1}\pd{x_1}t+\pd f{x_2}\pd{x_2}t\ ;\qquad\text{si }x_i(s,t):\ \ \frac{\mathrm df}{\mathrm d(s,t)}=\underbrace{\pd f{\vx}}_{1\times2}\,\underbrace{\pd{\vx}{(s,t)}}_{2\times2}.\]
+Exemple (slide 12) : $f=x_1^2+2x_2$, $x_1=\sin t$, $x_2=\cos t$ :
+$\frac{\mathrm df}{\mathrm dt}=2x_1\cos t+2(-\sin t)=2\sin t\,(\cos t-1)$.
+\end{proposition}
+
+\section*{2. Jacobian et chain rule}
+
+\begin{definition}[Jacobian]\label{C3:jacobian}
+Pour $\vf:\R^n\to\R^m$, $\vf(\vx)=\bigl(f_1(\vx),\dots,f_m(\vx)\bigr)^\T$, le Jacobian rassemble toutes les dérivées partielles :
+\[\mJ=\nabla_{\vx}\vf=\frac{\mathrm d\vf}{\mathrm d\vx}=\begin{bmatrix}\pd{\vf}{x_1}&\cdots&\pd{\vf}{x_n}\end{bmatrix}
+=\begin{bmatrix}\pd{f_1}{x_1}&\cdots&\pd{f_1}{x_n}\\ \vdots&&\vdots\\ \pd{f_m}{x_1}&\cdots&\pd{f_m}{x_n}\end{bmatrix}\in\R^{m\times n},
+\qquad J_{ij}=\pd{f_i}{x_j}.\]
+Lignes = sorties (la ligne $i$ est le gradient de $f_i$), colonnes = entrées (la colonne $j$ est $\pd{\vf}{x_j}\in\R^m$).
+\end{definition}
+
+\begin{proposition}[Jacobians à connaître ; slides 15, 18, 38 et appendix]\label{C3:usuels}
+\begin{center}\small
+\begin{tabular}{@{}lll@{\qquad\qquad}lll@{}}\toprule
+Fonction & Dérivée & Dim. & Fonction & Dérivée & Dim.\\\midrule
+$\vx\mapsto\mA\vx+\vb$,\ $\mA\in\R^{m\times n}$ & $\mA$ & $m\times n$ & $\vx\mapsto\va^\T\vx=\vx^\T\va$ & $\va^\T$ & $1\times n$\\
+$\vz\mapsto\varphi(\vz)$ element-wise,\ $\vz\in\R^p$ & $\diag\bigl(\varphi'(\vz)\bigr)$ & $p\times p$ & $\vx\mapsto\vx^\T\vx=\norm{\vx}^2$ & $2\vx^\T$ & $1\times n$\\
+$\mX\mapsto\va^\T\mX\vb$ & $\va\vb^\T$ & forme de $\mX$ & $\vx\mapsto\vx^\T\mB\vx$ & $\vx^\T(\mB+\mB^\T)$ & $1\times n$\\\bottomrule
+\end{tabular}
+\end{center}
+$\diag(\varphi'(\vz))$ : matrice diagonale de coefficients $\varphi'(z_1),\dots,\varphi'(z_p)$ ; diagonale car $h_i=\varphi(z_i)$ ne
+dépend que de $z_i$. L'appendix (slide 46) est « optional self-study ».
+\end{proposition}
+
+\begin{theoreme}[Chain rule, forme matricielle]\label{C3:chain}
+Soient $\vf:\R^n\to\R^p$ et $\bm g:\R^p\to\R^m$ différentiables, et $\bm h=\bm g\circ\vf$. Alors
+\[\frac{\mathrm d\bm h}{\mathrm d\vx}=\pd{\bm g}{\vf}\,\pd{\vf}{\vx},\qquad\text{soit}\qquad
+\underbrace{\mJ_{\bm h}(\vx)}_{m\times n}=\underbrace{\mJ_{\bm g}\bigl(\vf(\vx)\bigr)}_{m\times p}\ \underbrace{\mJ_{\vf}(\vx)}_{p\times n}.\]
+Le produit se lit de droite à gauche comme la composition : l'étage appliqué en dernier est à gauche.
+Cas $n=m=1$ (slide 16) : $h(t)=f(\bm g(t))$, $f:\R^2\to\R$, $\bm g:\R\to\R^2$ donne
+$\frac{\mathrm dh}{\mathrm dt}=\pd f{\vx}\pd{\bm g}t$, une ligne $1\times2$ fois une colonne $2\times1$.
+\end{theoreme}
+
+\begin{exemple}[Least-squares loss, slides 17--18]\label{C3:ex-ls}
+Modèle linéaire $\vy=\mPhi\vtheta$, $\vtheta\in\R^D$, $\mPhi\in\R^{N\times D}$, $\vy\in\R^N$ ; loss $L(\ve)=\norm{\ve}^2=\ve^\T\ve$ avec
+$\ve(\vtheta)=\vy-\mPhi\vtheta$. Alors $\pd L{\ve}=2\ve^\T\in\R^{1\times N}$, $\pd{\ve}{\vtheta}=-\mPhi\in\R^{N\times D}$ et
+\[\pd L{\vtheta}=\pd L{\ve}\,\pd{\ve}{\vtheta}=-2(\vy-\mPhi\vtheta)^\T\mPhi\in\R^{1\times D}.\]
+\end{exemple}
+
+\begin{methode}[Méthode : Jacobian d'une couche par la chain rule (question type de l'examen)]
+\textbf{Énoncé type.} $\vf(\vx)=\mA\,\varphi(\mB\vx+\vb)$, $\varphi$ appliquée element-wise : « dimensions de $\mJ_{\vf}(\vx)$, puis
+calcul par la chain rule ».
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Dimensions.} Lire l'espace de départ et d'arrivée : $\vf:\R^n\to\R^m$ donne $\mJ_{\vf}\in\R^{m\times n}$ ($m$ sorties,
+  $n$ entrées). Ici $\vx\in\R^n$, $\mB\in\R^{p\times n}$, $\vb\in\R^p$, $\mA\in\R^{m\times p}$.
+  \item \textbf{Variables intermédiaires.} $\vz=\mB\vx+\vb\in\R^p$, \ $\vh=\varphi(\vz)\in\R^p$, \ $\vf=\mA\vh\in\R^m$.
+  \item \textbf{Jacobian de chaque étage} (\ref{C3:usuels} : application linéaire $\to$ sa matrice ; activation element-wise
+  $\to$ matrice diagonale) :
+  \[\pd{\vz}{\vx}=\mB\ (p\times n),\qquad\pd{\vh}{\vz}=\diag\bigl(\varphi'(\vz)\bigr)\ (p\times p),\qquad\pd{\vf}{\vh}=\mA\ (m\times p).\]
+  \item \textbf{Produit dans le bon ordre} (\ref{C3:chain}, dernier étage à gauche) :
+  \[\boxed{\ \mJ_{\vf}(\vx)=\pd{\vf}{\vh}\,\pd{\vh}{\vz}\,\pd{\vz}{\vx}=\mA\,\diag\bigl(\varphi'(\mB\vx+\vb)\bigr)\,\mB\ }\]
+  \item \textbf{Contrôle des dimensions.} $(m\times p)(p\times p)(p\times n)=m\times n$, comme à l'étape 1. Remplacer $\vz$ par son
+  expression en $\vx$ dans le résultat final.
+\end{enumerate}
+\textbf{Dérivées des activations.} $\sin'=\cos$ ; $\tanh'=1-\tanh^2$ ; $\sigm'=\sigm(1-\sigm)$ ; $\ReLU'(u)=1$ si $u>0$, $0$ si $u\le0$.
+
+\textbf{Calcul rapide.} $\diag(\bm d)\,\mB$ multiplie la \emph{ligne} $i$ de $\mB$ par $d_i$ ; $\mA\,\diag(\bm d)$ multiplie la
+\emph{colonne} $i$ de $\mA$ par $d_i$.
+
+\textbf{Variantes.} Sans matrice de sortie : $\diag(\varphi'(\mB\vx+\vb))\,\mB$ (TD3, ex.~2).
+Deux couches $\mA_2\,\varphi(\mA_1\varphi(\mA_0\vx))$ : $\mA_2\diag(\varphi'(\vz_2))\,\mA_1\diag(\varphi'(\vz_1))\,\mA_0$, où $\vz_1=\mA_0\vx$, $\vz_2=\mA_1\varphi(\vz_1)$.
+\end{methode}
+
+\begin{exemple}[Couche sigmoid : formule, puis nombres]\label{C3:ex-couche}
+$\vf(\vx)=\mA\,\sigm(\mB\vx+\vb)$ : par la méthode, $\mJ_{\vf}(\vx)=\mA\,\diag\bigl(\sigm(\vz)\odot(1-\sigm(\vz))\bigr)\,\mB$ avec $\vz=\mB\vx+\vb$
+($\odot$ : produit terme à terme). Avec $\tanh$ : $\mA\,\diag(1-\tanh^2(\vz))\,\mB$.
+Nombres : $\vx=\begin{bmatrix}1\\1\end{bmatrix}$, $\mB=\begin{bmatrix}1&-2\\1&1\end{bmatrix}$, $\vb=\begin{bmatrix}1\\0\end{bmatrix}$,
+$\mA=\begin{bmatrix}2&1\\0&-1\end{bmatrix}$. Alors $\vz=\begin{bmatrix}0\\2\end{bmatrix}$, $\sigm(\vz)=\begin{bmatrix}0{,}5\\0{,}8808\end{bmatrix}$,
+$\sigm'(\vz)=\begin{bmatrix}0{,}5\times0{,}5\\0{,}8808\times0{,}1192\end{bmatrix}=\begin{bmatrix}0{,}25\\0{,}1050\end{bmatrix}$ et
+\[\mJ_{\vf}(\vx)=\begin{bmatrix}2&1\\0&-1\end{bmatrix}\begin{bmatrix}0{,}25&0\\0&0{,}1050\end{bmatrix}\begin{bmatrix}1&-2\\1&1\end{bmatrix}
+=\begin{bmatrix}2&1\\0&-1\end{bmatrix}\begin{bmatrix}0{,}25&-0{,}5\\0{,}1050&0{,}1050\end{bmatrix}
+=\begin{bmatrix}0{,}605&-0{,}895\\-0{,}105&-0{,}105\end{bmatrix}.\]
+\end{exemple}
+
+\section*{3. Gradients de matrices, Hessian, Taylor}
+
+\begin{definition}[Gradient d'une matrice par rapport à une matrice]\label{C3:tenseur}
+Pour $\mA\in\R^{m\times n}$ fonction de $\mB\in\R^{p\times q}$, le Jacobian $\frac{\mathrm d\mA}{\mathrm d\mB}\in\R^{(m\times n)\times(p\times q)}$
+est un tenseur d'ordre 4 (tableau multidimensionnel) de coefficients $\pd{A_{ij}}{B_{kl}}$.
+Règle générale : \textbf{dimension = (forme de la sortie) $\times$ (forme de l'entrée)}.
+\end{definition}
+
+\begin{exemple}[slides 20--21]\label{C3:ex-dfdA}
+\textbf{(a)} $\vf=\mA\vx\in\R^m$, $\mA\in\R^{m\times n}$ : $\frac{\mathrm d\vf}{\mathrm d\mA}\in\R^{m\times(m\times n)}$. Comme
+$f_i=\sum_jA_{ij}x_j$, on a $\pd{f_i}{A_{kq}}=x_q$ si $k=i$ et $0$ sinon : $\pd{f_i}{\mA}\in\R^{1\times(m\times n)}$ a sa ligne $i$
+égale à $\vx^\T$ et ses autres lignes nulles.
+% À VÉRIFIER : slide 20 écrit « What is df/dA? (Also denoted as \nabla_x f) » alors qu'on dérive par rapport à A ; lu comme \nabla_A f.
+\emph{Remarque sur la slide 20.} « Also denoted as $\nabla_{\vx}\vf$ » doit se lire $\nabla_{\mA}\vf$ : on dérive par rapport à $\mA$
+($\nabla_{\vx}\vf$ vaut $\mA$).
+
+\textbf{(b)} $\mR\in\R^{m\times n}$, $\mK=\mR^\T\mR\in\R^{n\times n}$ : $\frac{\mathrm d\mK}{\mathrm d\mR}\in\R^{(n\times n)\times(m\times n)}$.
+Avec $K_{pq}=\sum_{k=1}^mR_{kp}R_{kq}$, $\pd{K_{pq}}{R_{ij}}$ vaut
+$R_{iq}$ si $j=p\ne q$ ; \ $R_{ip}$ si $j=q\ne p$ ; \ $2R_{iq}$ si $j=p=q$ ; \ $0$ sinon.
+\end{exemple}
+
+\begin{definition}[Hessian]\label{C3:hessian}
+Pour $f:\R^n\to\R$ deux fois différentiable, l'ordre de dérivation ne compte pas et les dérivées secondes forment la
+\emph{Hessian matrix}, symétrique : $\mH_{\vx}f=\bigl[\frac{\partial^2f}{\partial x_i\partial x_j}\bigr]_{1\le i,j\le n}\in\R^{n\times n}$.
+Ses eigenvalues décrivent la courbure locale : \textbf{toutes positives $\Rightarrow$ $f$ localement convexe}.
+Pour $\vf:\R^n\to\R^m$ : $\mH_{\vx}\vf\in\R^{m\times n\times n}$ (tenseur). Usage : méthodes du second ordre (Newton's method).
+\end{definition}
+
+\begin{proposition}[Linéarisation et Taylor multivarié]\label{C3:taylorn}
+Pour $f:\R^D\to\R$, en $\vx_0$, avec $\vdelta=\vx-\vx_0$ :
+\[f(\vx)=\sum_{k=0}^\infty\frac{D^k_{\vx}f(\vx_0)}{k!}\,\vdelta^k,\qquad
+f(\vx)\approx f(\vx_0)+\nabla_{\vx}f(\vx_0)\,\vdelta\ \Bigl[+\tfrac12\,\vdelta^\T\mH_{\vx}f(\vx_0)\,\vdelta\Bigr].\]
+$D^k_{\vx}f$ et $\vdelta^k$ sont des tenseurs d'ordre $k$ ; $\vdelta^2=\vdelta\otimes\vdelta=\vdelta\vdelta^\T$. Les deux premiers termes
+donnent la \emph{linearization} (plan tangent) ; le terme $k=2$ (entre crochets) ajoute la courbure.
+\end{proposition}
+
+\begin{exemple}[fonction du lab TD3]\label{C3:ex-hess}
+$f(x,y)=x^2+xy+3y^2$ : $\nabla f=\begin{bmatrix}2x+y&x+6y\end{bmatrix}$, $\mH=\begin{bmatrix}2&1\\1&6\end{bmatrix}$, d'eigenvalues
+$4\pm\sqrt5\approx1{,}76$ et $6{,}24$, positives : $f$ est convexe et son seul point stationnaire $(0,0)$ ($\nabla f=\vzero$) est un minimum.
+En $\vx_0=(1,-0{,}5)$ : $f=1{,}25$, $\nabla f=\begin{bmatrix}1{,}5&-2\end{bmatrix}$ ; pour $\vdelta=(0{,}2,\ 0{,}1)^\T$ : linéarisation
+$1{,}25+0{,}3-0{,}2=1{,}35$ ; ordre 2 : $+\frac12\vdelta^\T\mH\vdelta=0{,}09$, soit $1{,}44=f(1{,}2,-0{,}4)$ (exact, $f$ est quadratique).
+\end{exemple}
+
+\section*{4. Réseaux de neurones}
+
+\begin{definition}[Neurone, couche, réseau à une couche cachée]\label{C3:reseau}
+Une couche (\emph{layer}) calcule $\vz(\vx)=\mA\vx+\vb$ (\emph{pre-activation}) puis $\vf(\vx)=\sigma(\mA\vx+\vb)$ : $\mA$ = weights
+(souvent notés $\mW$), $\vb$ = bias, $\sigma$ = \emph{activation function} appliquée element-wise. Réseau à une couche cachée :
+\[\vz^h=\mA^h\vx+\vb^h,\quad\vh=\sigma(\vz^h),\quad\vz^o=\mA^o\vh+\vb^o,\quad\vf(\vx)=\softmax(\vz^o),\qquad
+\softmax(\vz)_i=\frac{e^{z_i}}{\sum_je^{z_j}}.\]
+Le softmax transforme les sorties brutes (\emph{logits}) en distribution de probabilité (classification).
+\end{definition}
+
+\begin{proposition}[Activations : dérivées et usage, slides 33, 35 et 37]\label{C3:activations}
+\begin{center}\small
+\begin{tabular}{@{}lllll@{}}\toprule
+Activation & Valeurs & Dérivée & Taille & Usage typique en couche cachée\\\midrule
+$\sigm(x)=\dfrac1{1+e^{-x}}$ & $(0,1)$ & $\sigm(x)\bigl(1-\sigm(x)\bigr)$ & $0<\sigm'\le\frac14$ & gates des LSTM/GRU\\[6pt]
+$\tanh(x)=\dfrac{e^{2x}-1}{e^{2x}+1}$ & $(-1,1)$ & $1-\tanh^2(x)$ & $0<\tanh'\le1$ & réseaux récurrents (RNN, LSTM)\\[6pt]
+$\relu(x)=\max(0,x)$ & $[0,+\infty)$ & $\1_{x>0}$ & $\relu'\in\{0,1\}$ & choix par défaut (MLP, CNN)\\\bottomrule
+\end{tabular}
+\end{center}
+Maxima $\frac14$ et $1$ atteints en $0$. Les activations sont différentiables presque partout, ce qui suffit pour la chain rule ; en $0$, on pose $\relu'(0)=0$.
+\textbf{Couche de sortie}, selon la tâche : identité (régression) ; sigmoid (classification binaire ou multi-label, chaque sortie dans
+$(0,1)$) ; softmax (multi-classe). Variantes de ReLU (Leaky ReLU, GELU) dans les Transformers.
+\end{proposition}
+
+\begin{proposition}[Pourquoi une non-linéarité, slides 33--34]\label{C3:nonlin}
+Sans activation, un réseau de n'importe quelle profondeur reste une transformation affine :
+$\mA_1(\mA_0\vx+\vb_0)+\vb_1=(\mA_1\mA_0)\,\vx+(\mA_1\vb_0+\vb_1)$ ; chaque unité cachée est une droite, et leur somme aussi.
+Avec ReLU, chaque unité est une « charnière » (\emph{hinge}) ; assez de charnières approchent n'importe quelle courbe.
+\end{proposition}
+
+\begin{definition}[Réseau profond, paramètres, loss]\label{C3:profond}
+Un réseau profond est une composition $\hat{\vy}=(\vh_K\circ\dots\circ\vh_1)(\vx)$ :
+\[\vh_0:=\vx,\qquad\vh_i:=\sigma_i(\underbrace{\mA_{i-1}\vh_{i-1}+\vb_{i-1}}_{\vz_i}),\quad i=1,\dots,K,\qquad
+\pd{\vh_i}{\vz_i}=\diag\bigl(\sigma_i'(\vz_i)\bigr).\]
+Paramètres : $\vtheta=\{\mA_0,\vb_0,\dots,\mA_{K-1},\vb_{K-1}\}$. Entraîner = résoudre $\min_{\vtheta}L(\vtheta)$, par exemple
+$L(\vtheta)=\norm{\vy-\hat{\vy}(\vtheta,\vx)}^2$ (une cross-entropy loss convient mieux en classification, voir C7).
+\end{definition}
+
+\begin{remarque}[Vanishing gradients, slides 35--36]\label{C3:vanishing}
+Par la chain rule, le gradient par rapport aux premières couches contient un produit de $K$ facteurs $\sigma'(z_i)\,w_i$.
+Avec sigmoid, chaque $\sigma'\le\frac14$ : le produit décroît géométriquement ($(\frac14)^8\approx1{,}5\cdot10^{-5}$ pour 8 couches à
+poids de taille 1) et les premières couches n'apprennent presque plus. ReLU ($\relu'=1$ pour $z>0$) atténue le problème : sigmoid et
+tanh sont rares dans les couches cachées des réseaux profonds.
+\end{remarque}
+
+\section*{5. Back-propagation}
+
+\begin{definition}[Computation graph, automatic differentiation]\label{C3:autodiff}
+Un \emph{computation graph} décompose une fonction en opérations élémentaires différentiables, reliées par des variables intermédiaires.
+L'\emph{automatic differentiation} évalue le gradient numériquement (et non symboliquement) en appliquant la chain rule à ces variables.
+\emph{Back-propagation} : \emph{forward pass} (calculer et mémoriser les valeurs intermédiaires jusqu'à la loss), puis
+\emph{backward pass} (propager les dérivées de la sortie vers l'entrée).
+\end{definition}
+
+\begin{exemple}[slides 41--42]\label{C3:ex-backprop}
+$f(x)=\sqrt{x^2+\exp(x^2)}+\cos\bigl(x^2+\exp(x^2)\bigr)$. Graphe : $a=x^2$, $b=\exp(a)$, $c=a+b$, $d=\sqrt c$, $e=\cos c$, $f=d+e$.
+Dérivées locales : $\pd ax=2x$, $\pd ba=\exp(a)$, $\pd ca=\pd cb=1$, $\pd dc=\frac1{2\sqrt c}$, $\pd ec=-\sin c$, $\pd fd=\pd fe=1$.
+Backward (une variable utilisée plusieurs fois reçoit la \emph{somme} des contributions) :
+\[\pd fc=\pd fd\pd dc+\pd fe\pd ec=\frac1{2\sqrt c}-\sin c,\quad\pd fb=\pd fc\cdot1,\quad
+\pd fa=\pd fb\exp(a)+\pd fc\cdot1,\quad\pd fx=\pd fa\cdot2x.\]
+En $x=1$ (forward) : $a=1$, $b=2{,}7183$, $c=3{,}7183$, $d=1{,}9283$, $e=-0{,}8383$, $f=1{,}0900$ ; (backward) $\pd fc=0{,}8045=\pd fb$,
+$\pd fa=2{,}9915$, $\pd fx=5{,}9831$ (valeurs arrondies).
+\end{exemple}
+
+\begin{theoreme}[Back-propagation dans un réseau multicouche, slide 43]\label{C3:backprop}
+Avec les notations de \ref{C3:profond} et $\vtheta_i=\{\mA_i,\vb_i\}$ :
+\[\pd L{\vtheta_{K-1}}=\pd L{\vh_K}\pd{\vh_K}{\vtheta_{K-1}},\qquad
+\pd L{\vtheta_{K-2}}=\pd L{\vh_K}\pd{\vh_K}{\vh_{K-1}}\pd{\vh_{K-1}}{\vtheta_{K-2}},\qquad
+\pd L{\vtheta_i}=\pd L{\vh_K}\pd{\vh_K}{\vh_{K-1}}\cdots\pd{\vh_{i+2}}{\vh_{i+1}}\pd{\vh_{i+1}}{\vtheta_i}.\]
+Le début du produit est commun à toutes les couches : on le calcule une fois, en reculant, et on le réutilise.
+Chaque facteur vaut $\pd{\vh_{j+1}}{\vh_j}=\diag\bigl(\sigma_{j+1}'(\vz_{j+1})\bigr)\,\mA_j$ (méthode de la section 2).
+\end{theoreme}
+
+\begin{methode}[Méthode : back-propagation à la main dans un petit réseau]
+Loss scalaire $L$. On note $\vdelta_{\bm v}:=\bigl(\pd L{\bm v}\bigr)^\T$, colonne de même forme que $\bm v$ (ce que le lab TD3 appelle
+\texttt{dZ}, \texttt{dH}…).
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Forward pass.} Calculer et garder chaque $\vz_i$, $\vh_i$, puis $\hat{\vy}$ et $L$.
+  \item \textbf{Départ.} Pour $L=\norm{\hat{\vy}-\vy}^2$ : $\vdelta_{\hat{\vy}}=2(\hat{\vy}-\vy)$ (\ref{C3:usuels}).
+  \item \textbf{Une couche $\vz=\mA\vh+\vb$, $\bm a=\sigma(\vz)$}, connaissant $\vdelta_{\bm a}$ ; $\vdelta_{\vh}$ est transmis à la couche précédente :
+  \[\vdelta_{\vz}=\vdelta_{\bm a}\odot\sigma'(\vz),\qquad\pd L{\mA}=\vdelta_{\vz}\,\vh^\T,\qquad\pd L{\vb}=\vdelta_{\vz},\qquad
+  \vdelta_{\vh}=\mA^\T\vdelta_{\vz}.\]
+  \item \textbf{Contrôle, puis mise à jour.} Rangé ainsi, le gradient d'une loss scalaire a \textbf{la même forme que le paramètre}.
+  Gradient descent (voir C4) : $\vtheta\leftarrow\vtheta-\eta\,\pd L{\vtheta}$, $\eta$ = learning rate.
+\end{enumerate}
+\emph{Justification.} Chain rule (\ref{C3:chain}) : $\vdelta_{\vz}^\T=\vdelta_{\bm a}^\T\diag(\sigma'(\vz))$,
+$\vdelta_{\vh}^\T=\vdelta_{\vz}^\T\mA$ ; et $\pd L{A_{kq}}=(\vdelta_{\vz})_k\,h_q$ car $\pd{z_k}{A_{kq}}=h_q$ (\ref{C3:ex-dfdA}).
+Version \emph{batch} du lab (échantillons en lignes) et calcul numérique complet : fiche TD3 et son corrigé.
+\end{methode}
+
+\begin{remarque}[Pourquoi « backward », slides 44--45]\label{C3:backward}
+L'automatic differentiation ramène le gradient à des dérivées élémentaires et à la chain rule (dériver $L$ à la main est coûteux).
+On part de la sortie parce que l'entrée a en général bien plus de dimensions que les labels : le calcul backward est alors bien moins
+coûteux (standard : $L$ étant scalaire, on ne propage que des vecteurs lignes).
+\end{remarque}
+
+\section*{6. Questions de révision}
+
+\textit{La Lecture 3 n'a pas de review questions : celles-ci sont rédigées pour la fiche, absentes du cours, d'après le guide de révision
+(« compute gradients and Jacobians, and apply the chain rule through a small neural network (back-propagation) ») et les slides.}
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Dimension du gradient de $f:\R^n\to\R$ ? du Jacobian de $\vf:\R^n\to\R^m$ ? Jacobian de $\vx\mapsto\mA\vx+\vb$ ?}
+  $1\times n$ (ligne) ; $m\times n$ (lignes = sorties, colonnes = entrées) ; $\mA$, le bias disparaît (\ref{C3:usuels}).
+  \item \textbf{Pourquoi le Jacobian d'une activation element-wise est-il diagonal ?} La sortie $i$ ne dépend que de l'entrée $i$ :
+  $\pd{\vh}{\vz}=\diag(\varphi'(\vz))$ (\ref{C3:usuels}).
+  \item \textbf{Jacobian de $\vf(\vx)=\mA\,\varphi(\mB\vx)$, $\mA\in\R^{m\times p}$, $\mB\in\R^{p\times n}$ ?}
+  $\mA\,\diag(\varphi'(\mB\vx))\,\mB\in\R^{m\times n}$ ; contrôle $(m\times p)(p\times p)(p\times n)$ (méthode de la section 2).
+  \item \textbf{Dimension de $\frac{\mathrm d\vf}{\mathrm d\mA}$ pour $\vf=\mA\vx\in\R^m$ ? Forme de $\pd L{\mA}$ pour une loss scalaire ?}
+  $m\times(m\times n)$ : forme de la sortie $\times$ forme de l'entrée (\ref{C3:tenseur}). $1\times(m\times n)$, rangé en pratique avec la forme de $\mA$.
+  \item \textbf{Que dit la Hessian ?} Eigenvalues = courbure locale ; toutes positives : localement convexe (\ref{C3:hessian}).
+  \item \textbf{Pourquoi des activations non linéaires ?} Sans elles, un réseau de toute profondeur reste affine (\ref{C3:nonlin}).
+  \item \textbf{Dérivées de sigmoid, tanh, ReLU et leurs bornes ?} $\sigm(1-\sigm)\le\frac14$ ; $1-\tanh^2\le1$ ; $\1_{z>0}\in\{0,1\}$, avec
+  $\relu'(0)=0$ par convention. En sortie : identité (régression), sigmoid (binaire), softmax (multi-classe) (\ref{C3:activations}).
+  \item \textbf{Qu'est-ce que le vanishing gradient ? Pourquoi ReLU aide-t-elle ?} Le gradient des premières couches est un produit de
+  nombreux facteurs $\sigma'$ ; avec sigmoid ($\le\frac14$) il tend vers $0$ avec la profondeur. Pour ReLU le facteur vaut $1$ si $z>0$ (\ref{C3:vanishing}).
+  \item \textbf{Qu'est-ce que la back-propagation ? Pourquoi garder les valeurs du forward pass ? Pourquoi backward ?} La chain rule
+  appliquée systématiquement sur le computation graph, de la sortie vers l'entrée. Les dérivées locales ($\sigma'(\vz_i)$, $\vh_i$)
+  s'évaluent aux valeurs du forward pass. L'entrée a bien plus de dimensions que les labels (loss scalaire) : reculer depuis la sortie
+  coûte bien moins cher (\ref{C3:autodiff}, \ref{C3:backprop}, \ref{C3:backward}).
+\end{enumerate}
+
+\begin{piege}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Ordre du produit.} $\mA\,\diag(\varphi'(\vz))\,\mB$, jamais $\mB\,\diag(\cdot)\,\mA$ : finir par le contrôle des dimensions.
+  \item \textbf{Oublier le $\diag$.} $\cos(\mB\vx)$ est un vecteur de $\R^p$ : « $\mA\cos(\mB\vx)\mB$ » n'a pas de sens. La dérivée
+  d'une activation element-wise est une \emph{matrice} $p\times p$ diagonale.
+  \item \textbf{Mauvais point.} $\varphi'$ s'évalue en la pre-activation $\vz=\mB\vx+\vb$, pas en $\vx$. Le bias ne change pas le
+  Jacobian par rapport à $\vx$ ($\pd{}{\vx}(\mA\vx+\vb)=\mA$), il déplace seulement ce point.
+  \item \textbf{Ligne ou colonne.} Slides : gradient en ligne ($1\times n$). Le lab TD3 l'écrit en colonne et range les
+  échantillons en lignes ($\mX\mA_1$ au lieu de $\mA\vx$). Annoncer sa convention et la dimension.
+\end{itemize}
+\end{piege}
+
+\begin{liens}
+\textbf{C1} : le Jacobian d'une application linéaire est sa matrice ; produit de matrices = composition.
+\textbf{C2} : eigenvalues de la Hessian (symétrique).
+\textbf{C4} : gradient descent et Lagrangian utilisent les dérivées de \ref{C3:usuels}.
+\textbf{C5} : maximum likelihood = annuler un gradient.
+\textbf{C7} : cross-entropy loss après le softmax.
+\textbf{C8} : autoencoder et VAE entraînés par back-propagation.
+\end{liens}
+
+\end{document}

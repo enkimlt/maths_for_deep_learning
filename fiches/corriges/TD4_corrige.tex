@@ -1,0 +1,418 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+\usepackage{tikz}
+\usetikzlibrary{babel}
+
+% ---------- Macros locales au corrigé --------------------------
+\newtcolorbox{resultat}{enhanced,breakable,sharp corners,boxrule=0.5pt,colback=white,colframe=black,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newcommand{\question}[2]{\par\medskip\noindent\textbf{\ifx\relax#1\relax Question.\else Question~#1.\fi}~\textit{#2}\par\smallskip}
+\providecommand{\Lag}{\mathfrak{L}}          % Lagrangian (noté \mathcal{L} dans les slides)
+\providecommand{\valpha}{\bm{\alpha}}
+\providecommand{\vc}{\bm{c}}
+\providecommand{\vh}{\bm{h}}
+\providecommand{\vq}{\bm{q}}
+\providecommand{\mG}{\bm{G}}
+\providecommand{\mK}{\bm{K}}
+\providecommand{\sign}{\operatorname{sign}}
+% Petit calcul à la main associé au lab (même numérotation L1, L2, ... que la fiche TD4)
+\newcounter{labcalc}
+\newenvironment{labcalc}[1][]{\refstepcounter{labcalc}\par\medskip
+  \noindent{\large\bfseries Calcul L\thelabcalc}\ifx\relax#1\relax\else~{\large\bfseries -- #1}\fi\par\nopagebreak\smallskip}{\par}
+
+\begin{document}
+\fiche{TD4c}{Corrigé du TD4}{Optimization and support vector machine}
+
+\textit{À lire après avoir cherché. Les renvois « C4.14 » désignent l'énoncé n°14 de la fiche de cours C4 ; « la méthode de C4 » est
+l'encadré « Du problème primal au dual à la main ». Les calculs L1 à L7 sont ceux de la fiche TD4 (partie lab).}
+
+% =================================================================
+\begin{exo}[Dual de $\min\frac12\vw^\T\vw$ s.c. $\vw^\T\vx\ge1$]
+\question{}{Dériver le dual lagrangien de $\ \min_{\vw\in\R^D}\frac12\vw^\T\vw\ $ s.c. $\ \vw^\T\vx\ge1$, en introduisant le
+multiplicateur $\lambda$.}
+
+La variable est $\vw\in\R^D$ ; $\vx\in\R^D$ est un vecteur donné. On suppose $\vx\ne\vzero$ : sinon la contrainte s'écrit $0\ge1$ et
+aucun $\vw$ n'est admissible. On suit la méthode de C4, étape par étape.
+
+\emph{Étape 0 : forme standard.} L'objectif est $f(\vw)=\frac12\vw^\T\vw$. La contrainte $\vw^\T\vx\ge1$ s'écrit
+\[g(\vw)=1-\vw^\T\vx\le0.\]
+
+\emph{Étape 1 : Lagrangian} (C4.14). Avec un multiplicateur $\lambda\ge0$ pour la contrainte d'inégalité :
+\[\Lag(\vw,\lambda)=f(\vw)+\lambda\,g(\vw)=\frac12\vw^\T\vw+\lambda\,(1-\vw^\T\vx),\qquad\lambda\ge0.\]
+
+\emph{Étape 2 : minimisation en $\vw$.} À $\lambda$ fixé, $\Lag$ est une fonction quadratique convexe de $\vw$ (son Hessian est
+$\mI$). Son minimum est donc atteint là où le gradient s'annule (C4.13) :
+\begin{align*}
+\nabla_{\vw}\Lag(\vw,\lambda)&=\vw^\T-\lambda\,\vx^\T&&\text{(gradients de $\tfrac12\vw^\T\vw$ et de $\vw^\T\vx$, voir C3)}\\
+\nabla_{\vw}\Lag(\vw,\lambda)=\vzero^\T&\iff\vw=\lambda\,\vx.
+\end{align*}
+
+\emph{Étape 3 : dual function} (C4.14). On reporte $\vw=\lambda\vx$ dans le Lagrangian :
+\begin{align*}
+\Dc(\lambda)&=\min_{\vw}\Lag(\vw,\lambda)\\
+&=\Lag(\lambda\vx,\lambda)\\
+&=\frac12\lambda^2\,\vx^\T\vx+\lambda\,(1-\lambda\,\vx^\T\vx)\\
+&=\lambda-\frac12\lambda^2\norm{\vx}^2.
+\end{align*}
+
+\emph{Étape 4 : problème dual.} C'est la recherche de la meilleure borne inférieure (C4.14, C4.15) :
+\[\max_{\lambda\ge0}\ \Dc(\lambda)=\max_{\lambda\ge0}\ \lambda-\frac12\lambda^2\,\vx^\T\vx.\]
+$\Dc$ est un polynôme de degré 2 concave (coefficient dominant $-\frac12\norm{\vx}^2<0$). On annule sa dérivée :
+\begin{align*}
+\Dc'(\lambda)&=1-\lambda\norm{\vx}^2\\
+\Dc'(\tilde\lambda)=0&\iff\tilde\lambda=\frac1{\norm{\vx}^2}.
+\end{align*}
+Comme $\tilde\lambda>0$, il vérifie la contrainte $\lambda\ge0$ : $\lambda^\star=\max(0,\tilde\lambda)=\tilde\lambda$. La valeur du dual est
+\[d^\star=\Dc(\lambda^\star)=\frac1{\norm{\vx}^2}-\frac12\cdot\frac{\norm{\vx}^2}{\norm{\vx}^4}=\frac1{2\norm{\vx}^2}.\]
+
+\emph{Étape 5 : retour au primal et vérifications.} L'étape 2 donne
+\[\vw^\star=\lambda^\star\vx=\frac{\vx}{\norm{\vx}^2}.\]
+\begin{itemize}
+  \item Contrainte : $\vw^{\star\T}\vx=\dfrac{\vx^\T\vx}{\norm{\vx}^2}=1\ge1$. Elle est vérifiée, et elle est \emph{active} : $g(\vw^\star)=0$.
+  \item Complementary slackness (C4.16) : $\lambda^\star g(\vw^\star)=\lambda^\star\times0=0$.
+  \item Strong duality (C4.15) : $f(\vw^\star)=\dfrac12\cdot\dfrac{\norm{\vx}^2}{\norm{\vx}^4}=\dfrac1{2\norm{\vx}^2}=d^\star$.
+\end{itemize}
+Le problème est convexe et les quatre conditions KKT sont satisfaites : $\vw^\star$ est bien l'optimum du primal (C4.16).
+
+\begin{resultat}
+Lagrangian : $\Lag(\vw,\lambda)=\frac12\vw^\T\vw+\lambda(1-\vw^\T\vx)$, $\lambda\ge0$. \quad Dual function :
+$\Dc(\lambda)=\lambda-\frac12\lambda^2\norm{\vx}^2$.\\[2pt]
+Problème dual : $\displaystyle\max_{\lambda\ge0}\ \lambda-\frac12\lambda^2\,\vx^\T\vx$. \quad Solution :
+$\lambda^\star=\dfrac1{\norm{\vx}^2}$, \ $\vw^\star=\dfrac{\vx}{\norm{\vx}^2}$, \ $p^\star=d^\star=\dfrac1{2\norm{\vx}^2}$.
+\end{resultat}
+
+\emph{Interprétation.} $\vw^\star$ est le point du demi-espace $\{\vw:\vw^\T\vx\ge1\}$ le plus proche de l'origine. Comme
+$\lambda^\star>0$, la contrainte est active : sans elle, le minimum serait $\vw=\vzero$, qui n'est pas admissible. C'est le
+hard-margin SVM (C4.23) réduit à une observation $\vx$ de label $+1$, sans biais.
+
+\emph{Contrôle numérique.} Pour $\vx=(1,2)^\T$ : $\norm{\vx}^2=5$, $\lambda^\star=0{,}2$, $\vw^\star=(0{,}2\,;\,0{,}4)^\T$,
+$\vw^{\star\T}\vx=0{,}2+0{,}8=1$ et $p^\star=d^\star=0{,}1$.
+\end{exo}
+
+% =================================================================
+\begin{exo}[LP et QP de la slide 40 avec CVXOPT]
+
+% À VÉRIFIER : la slide 40 ne contient que le QP. Le LP traité est celui de l'exemple 7.5 du livre Mathematics for Machine Learning
+% (énoncé contrôlé sur le PDF public du livre) ; rien dans les documents du cours ne confirme que c'est le LP visé par le TD.
+% À VÉRIFIER : la figure de la slide 40 correspond au signe opposé devant [5 3]^T x.
+\begin{alerte}
+La slide 40 ne contient que le QP : aucun LP ne figure dans les slides de la lecture 4. On traite le LP de l'exemple 7.5 du livre
+\emph{Mathematics for Machine Learning} (hors cours), dont le TD reprend l'exercice 7.8 (exercice 1) et l'exemple 7.6 (le QP de la
+slide 40). Pour le QP, on suit la formule écrite sur la slide ; sa figure correspond à un autre signe (remarque en fin d'exercice).
+\end{alerte}
+
+Formes attendues par CVXOPT (documentation citée par l'énoncé, hors slides) :
+\begin{align*}
+\texttt{solvers.lp(c, G, h)}&:\quad\min_{\vx}\ \vc^\T\vx&&\text{s.c.}\quad\mG\vx\le\vh,\\
+\texttt{solvers.qp(P, q, G, h)}&:\quad\min_{\vx}\ \tfrac12\vx^\T\mP\vx+\vq^\T\vx&&\text{s.c.}\quad\mG\vx\le\vh.
+\end{align*}
+
+\question{1}{Linear program : $\ \min_{\vx\in\R^2}-\binom53^{\!\T}\vx\ $ sous cinq contraintes d'inégalité $\mG\vx\le\vh$
+(matrices ci-dessous). Donner $\vc$, $\mG$, $\vh$ et résoudre.}
+
+\emph{Mise en forme.} Le problème est déjà une minimisation avec des inégalités « $\le$ ». On lit directement
+\[\vc=\begin{pmatrix}-5\\-3\end{pmatrix},\qquad\mG=\begin{pmatrix}2&2\\2&-4\\-2&1\\0&-1\\0&1\end{pmatrix},\qquad
+\vh=\begin{pmatrix}33\\8\\5\\-1\\8\end{pmatrix}.\]
+Ligne par ligne, les contraintes sont :
+\[(1)\ 2x_1+2x_2\le33,\quad(2)\ 2x_1-4x_2\le8,\quad(3)\ -2x_1+x_2\le5,\quad(4)\ x_2\ge1,\quad(5)\ x_2\le8.\]
+Minimiser $-5x_1-3x_2$ revient à maximiser $5x_1+3x_2$.
+
+\emph{Résolution graphique.} La région admissible est un polygone borné. Le minimum d'un objectif linéaire sur un polygone est
+atteint en un sommet (résultat standard, hors cours). Chaque sommet est l'intersection de deux droites de contraintes qui vérifie
+les trois autres contraintes :
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Sommet & Contraintes actives & Coordonnées & $\vc^\T\vx=-5x_1-3x_2$\\\midrule
+$A$ & (3) et (4) & $(-2,\,1)$ & $7$\\
+$B$ & (2) et (4) & $(6,\,1)$ & $-33$\\
+$C$ & (1) et (2) & $\bigl(\frac{37}3,\,\frac{25}6\bigr)$ & $-\frac{445}6\approx-74{,}17$\\
+$D$ & (1) et (5) & $\bigl(\frac{17}2,\,8\bigr)$ & $-66{,}5$\\
+$E$ & (3) et (5) & $\bigl(\frac32,\,8\bigr)$ & $-31{,}5$\\\bottomrule
+\end{tabular}
+\end{center}
+
+Détail du sommet $C$ : en soustrayant (2) de (1), prises avec égalité,
+\begin{align*}
+(2x_1+2x_2)-(2x_1-4x_2)&=33-8\\
+6x_2&=25\\
+x_2&=\tfrac{25}6\approx4{,}17,\\
+x_1&=\tfrac12\bigl(33-2\cdot\tfrac{25}6\bigr)=\tfrac{37}3\approx12{,}33.
+\end{align*}
+$C$ vérifie bien (3) : $-\frac{74}3+\frac{25}6=-20{,}5\le5$, ainsi que (4) et (5) : $1\le\frac{25}6\le8$. Sa valeur est
+\[\vc^\T\vx=-5\cdot\tfrac{37}3-3\cdot\tfrac{25}6=-\tfrac{370}6-\tfrac{75}6=-\tfrac{445}6.\]
+C'est la plus petite valeur du tableau : l'optimum est le sommet $C$.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.4,>=stealth]
+  \filldraw[fill=gray!22,draw=black,thick] (-2,1)--(6,1)--(12.3333,4.1667)--(8.5,8)--(1.5,8)--cycle;
+  \draw[->,gray] (-3.5,0)--(15,0) node[right,black]{$x_1$};
+  \draw[->,gray] (0,-0.4)--(0,9.6) node[above,black]{$x_2$};
+  \foreach \x in {-2,2,4,6,8,10,12,14} \draw[gray] (\x,0.12)--(\x,-0.12) node[below,black]{\scriptsize$\x$};
+  \foreach \y in {2,4,6,8} \draw[gray] (0.12,\y)--(-0.12,\y) node[left,black]{\scriptsize$\y$};
+  \node[left] at (-2,1.1) {\small$A$};
+  \node at (7.1,0.55) {\small$B$};
+  \node[above right] at (8.5,8) {\small$D$};
+  \node[above left] at (1.5,8) {\small$E$};
+  \fill (12.3333,4.1667) circle (5pt);
+  \node[right] at (12.7,4.2) {\small$C=\vx^\star$};
+  \draw[dashed] (10.5333,7.1667)--(13.5333,2.1667);
+  \draw[dashed,gray] (7.2,7)--(9.9,2.5);
+  \draw[->,thick] (3.2,3.4)--(4.7,4.3) node[right]{\small$-\vc$};
+  \node at (3.4,6.6) {\small admissible};
+\end{tikzpicture}
+
+{\small Les lignes de niveau de $\vc^\T\vx$ (pointillés) sont des droites parallèles ; on les pousse dans la direction
+$-\vc=(5,3)^\T$ jusqu'au dernier point admissible, le sommet $C$.}
+\end{center}
+
+\begin{resultat}
+$\vc=\begin{pmatrix}-5\\-3\end{pmatrix}$, $\mG$ et $\vh$ ci-dessus. Solution :
+$\vx^\star=\bigl(\frac{37}3,\frac{25}6\bigr)^\T\approx(12{,}33\,;\,4{,}17)^\T$, de valeur $\vc^\T\vx^\star=-\frac{445}6\approx-74{,}17$
+(valeurs arrondies à $10^{-2}$). Les contraintes actives sont (1) et (2).
+\end{resultat}
+
+\question{2}{Quadratic program (slide 40) : $\ \min_{\vx\in\R^2}\frac12\vx^\T\begin{pmatrix}2&1\\1&4\end{pmatrix}\vx+\binom53^{\!\T}\vx\ $
+s.c. $-1\le x_1\le1$, $-1\le x_2\le1$. Donner $\mP$, $\vq$, $\mG$, $\vh$ et résoudre.}
+
+\emph{Mise en forme.} L'objectif a déjà la forme $\frac12\vx^\T\mP\vx+\vq^\T\vx$. Chaque double inégalité $-1\le x_i\le1$ donne deux
+lignes, $x_i\le1$ et $-x_i\le1$ :
+\[\mP=\begin{pmatrix}2&1\\1&4\end{pmatrix},\qquad\vq=\begin{pmatrix}5\\3\end{pmatrix},\qquad
+\mG=\begin{pmatrix}1&0\\-1&0\\0&1\\0&-1\end{pmatrix},\qquad\vh=\begin{pmatrix}1\\1\\1\\1\end{pmatrix}.\]
+Sous forme développée, $f(\vx)=x_1^2+x_1x_2+2x_2^2+5x_1+3x_2$.
+
+\emph{Convexité.} $\mP$ est symétrique, de trace $6>0$ et de déterminant $2\cdot4-1\cdot1=7>0$ : ses deux eigenvalues sont
+strictement positives ($3\pm\sqrt2$, voir C2). Donc $\mP\succ0$, l'objectif est convexe (C4.11, C4.20), et un point qui vérifie les
+conditions KKT est un optimum global (C4.16).
+
+\emph{Minimum sans contrainte.} On résout $\nabla f(\vx)^\T=\mP\vx+\vq=\vzero$ :
+\begin{align*}
+\vx&=-\mP^{-1}\vq\\
+&=-\frac17\begin{pmatrix}4&-1\\-1&2\end{pmatrix}\begin{pmatrix}5\\3\end{pmatrix}&&\text{(inverse d'une matrice $2\times2$)}\\
+&=-\frac17\begin{pmatrix}17\\1\end{pmatrix}\approx\begin{pmatrix}-2{,}43\\-0{,}14\end{pmatrix}.
+\end{align*}
+Ce point n'est pas admissible, car $x_1<-1$. L'optimum est donc sur le bord de la boîte, et la contrainte violée, $x_1\ge-1$, est
+la candidate naturelle.
+
+\emph{Minimum sur le bord $x_1=-1$.} On fixe $x_1=-1$ et on minimise en $x_2$ :
+\begin{align*}
+f(-1,x_2)&=1-x_2+2x_2^2-5+3x_2\\
+&=2x_2^2+2x_2-4,\\
+\frac{\mathrm{d}}{\mathrm{d}x_2}f(-1,x_2)&=4x_2+2=0\iff x_2=-\tfrac12.
+\end{align*}
+Comme $-1\le-\frac12\le1$, le candidat $\vx^\star=(-1,-\frac12)^\T$ est admissible.
+
+\emph{Vérification KKT} (C4.16). Le gradient en $\vx^\star$ est
+\[\nabla f(\vx^\star)^\T=\mP\vx^\star+\vq=\begin{pmatrix}-2-\frac12+5\\[2pt]-1-2+3\end{pmatrix}=\begin{pmatrix}\frac52\\[2pt]0\end{pmatrix}.\]
+La seule contrainte active est $g(\vx)=-x_1-1\le0$, de gradient $(-1,0)$. La stationarity
+$\nabla f(\vx^\star)^\T+\mu\,(-1,0)^\T=\vzero$ donne $\mu=\frac52\ge0$ ; les trois autres multiplicateurs sont nuls (contraintes inactives,
+complementary slackness). Les conditions KKT sont vérifiées : $\vx^\star$ est l'optimum global. Sa valeur est
+\[f(\vx^\star)=1+\tfrac12+\tfrac12-5-\tfrac32=-\tfrac92.\]
+
+\begin{resultat}
+$\mP=\begin{pmatrix}2&1\\1&4\end{pmatrix}$, $\vq=\begin{pmatrix}5\\3\end{pmatrix}$, $\mG$ et $\vh$ ci-dessus. Solution :
+$\vx^\star=\bigl(-1,-\frac12\bigr)^\T$, de valeur $-\frac92$. La seule contrainte active est $x_1\ge-1$, de multiplicateur $\frac52$.
+\end{resultat}
+
+\emph{Remarque sur l'énoncé.} La figure de la slide 40 montre le minimum sans contrainte à droite de la boîte, vers
+$(2{,}4\,;\,0{,}1)$, et l'optimum sur le bord $x_1=1$. Elle correspond à l'objectif $\frac12\vx^\T\mP\vx-\binom53^{\!\T}\vx$ : changer
+$\vq$ en $-\vq$ revient à changer $\vx$ en $-\vx$, d'où le minimum libre $(\frac{17}7,\frac17)^\T$ et l'optimum $(1,\frac12)^\T$, de
+même valeur $-\frac92$. (L'étoile de la figure est dessinée un peu plus haut, vers $x_2\approx0{,}8$.)
+
+\emph{Code CVXOPT} (non exigé à l'examen). Attention : \texttt{matrix} se remplit colonne par colonne, avec des flottants.
+\begin{verbatim}
+from cvxopt import matrix, solvers
+# LP : min c^T x  s.c.  G x <= h
+c = matrix([-5.0, -3.0])
+G = matrix([[2.0, 2.0, -2.0, 0.0, 0.0],     # 1re colonne de G
+            [2.0, -4.0, 1.0, -1.0, 1.0]])   # 2e colonne de G
+h = matrix([33.0, 8.0, 5.0, -1.0, 8.0])
+print(solvers.lp(c, G, h)['x'])             # environ (12.33, 4.17)
+# QP : min (1/2) x^T P x + q^T x  s.c.  G x <= h
+P = matrix([[2.0, 1.0], [1.0, 4.0]])
+q = matrix([5.0, 3.0])
+G = matrix([[1.0, -1.0, 0.0, 0.0], [0.0, 0.0, 1.0, -1.0]])
+h = matrix([1.0, 1.0, 1.0, 1.0])
+print(solvers.qp(P, q, G, h)['x'])          # environ (-1, -0.5)
+\end{verbatim}
+\end{exo}
+
+% =================================================================
+\section*{Lab SVM : calculs à la main}
+
+\begin{labcalc}[gradient descent en dimension 1]
+\question{}{$f(w)=\frac12(w-3)^2$, $w_0=-4$. Calculer $w_1,w_2,w_3$ pour $\eta=0{,}5$ ; comportement pour
+$\eta\in\{0{,}05\,;\,0{,}5\,;\,1{,}1\,;\,2{,}1\}$.}
+
+La dérivée est $f'(w)=w-3$. La mise à jour du gradient descent (C4.2) est
+\[w_{t+1}=w_t-\eta\,f'(w_t)=w_t-\eta\,(w_t-3).\]
+Pour $\eta=0{,}5$ :
+\begin{align*}
+w_1&=-4-0{,}5\times(-4-3)=-4+3{,}5=-0{,}5,\\
+w_2&=-0{,}5-0{,}5\times(-0{,}5-3)=-0{,}5+1{,}75=1{,}25,\\
+w_3&=1{,}25-0{,}5\times(1{,}25-3)=1{,}25+0{,}875=2{,}125.
+\end{align*}
+Pour l'erreur $e_t=w_t-3$, on a $e_{t+1}=(1-\eta)\,e_t$, donc $w_t=3+(1-\eta)^t(w_0-3)=3-7\,(1-\eta)^t$ (C4.3) :
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}ccccl@{}}
+\toprule
+$\eta$ & facteur $1-\eta$ & $w_1$ & $w_2$ & comportement\\\midrule
+$0{,}05$ & $0{,}95$ & $-3{,}65$ & $-3{,}3175$ & converge lentement, sans osciller\\
+$0{,}5$ & $0{,}5$ & $-0{,}5$ & $1{,}25$ & converge vite, sans osciller\\
+$1{,}1$ & $-0{,}1$ & $3{,}7$ & $2{,}93$ & converge en oscillant autour de $3$\\
+$2{,}1$ & $-1{,}1$ & $10{,}7$ & $-5{,}47$ & diverge en oscillant\\\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{resultat}
+$\eta=0{,}5$ : $w_1=-0{,}5$, $w_2=1{,}25$, $w_3=2{,}125$. Il y a convergence si et seulement si $\abs{1-\eta}<1$, soit $0<\eta<2$ :
+les trois premiers learning rates convergent, $\eta=2{,}1$ diverge.
+\end{resultat}
+\end{labcalc}
+
+\begin{labcalc}[hinge loss]
+\question{}{Calculer $\max(0,1-m)$ pour $m\in\{2\,;\,1\,;\,0{,}4\,;\,0\,;\,-0{,}5\}$ et interpréter.}
+
+La hinge loss est $\ell(m)=\max(0,1-m)$, où $m=y\,(\vw^\T\vx+b)$ est la signed margin (C4.25).
+
+\begin{resultat}
+\centering\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}ccl@{}}
+\toprule
+$m$ & $\max(0,1-m)$ & interprétation\\\midrule
+$2$ & $0$ & bien classé, hors de la marge\\
+$1$ & $0$ & bien classé, exactement sur la marge\\
+$0{,}4$ & $0{,}6$ & bien classé, mais dans la marge\\
+$0$ & $1$ & sur la frontière de décision\\
+$-0{,}5$ & $1{,}5$ & mal classé\\\bottomrule
+\end{tabular}
+\end{resultat}
+\end{labcalc}
+
+\begin{labcalc}[objectif du SVM sur trois points]
+\question{}{$\vw=(1,-1)^\T$, $b=0{,}5$, $C=2$ ; $\vx_1=(2,0)^\T$, $y_1=+1$ ; $\vx_2=(0,1)^\T$, $y_2=-1$ ; $\vx_3=(0,2)^\T$, $y_3=+1$.
+Scores, marges, hinge losses, objectif $J$ du lab, accuracy.}
+
+Formules (C4.22, C4.25, avec la hinge loss moyenne du lab) :
+\[f_i=\vw^\T\vx_i+b,\qquad m_i=y_if_i,\qquad J(\vw,b)=\frac12\norm{\vw}^2+\frac CN\sum_{i=1}^N\max(0,1-m_i).\]
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$i$ & $f_i=\vw^\T\vx_i+b$ & $y_i$ & $m_i=y_if_i$ & $\max(0,1-m_i)$ & $\hat y_i=\sign(f_i)$\\\midrule
+$1$ & $2-0+0{,}5=2{,}5$ & $+1$ & $2{,}5$ & $0$ & $+1$\\
+$2$ & $0-1+0{,}5=-0{,}5$ & $-1$ & $0{,}5$ & $0{,}5$ & $-1$\\
+$3$ & $0-2+0{,}5=-1{,}5$ & $+1$ & $-1{,}5$ & $2{,}5$ & $-1$\\\bottomrule
+\end{tabular}
+\end{center}
+
+Avec $\frac12\norm{\vw}^2=\frac12(1+1)=1$ et $N=3$ :
+\[J=1+\frac23\,(0+0{,}5+2{,}5)=1+2=3.\]
+Deux prédictions sur trois sont correctes ($\hat y_3\ne y_3$).
+
+\begin{resultat}
+$J=3$ et accuracy $=\frac23$. Le point 1 est hors de la marge, le point 2 est bien classé mais dans la marge, le point 3 est mal
+classé. (Avec la somme des slides au lieu de la moyenne : $1+2\times3=7$.)
+\end{resultat}
+\end{labcalc}
+
+\begin{labcalc}[une étape de SGD (subgradient de la hinge loss)]
+\question{}{Mêmes données, $\eta=0{,}1$. Une étape sur l'observation 2, puis, en repartant du même $(\vw,b)$, sur l'observation 1.}
+
+Pour $J_i(\vw,b)=\frac12\norm{\vw}^2+C\max(0,1-y_i(\vw^\T\vx_i+b))$, le subgradient (C4.25) est
+\[(\partial_{\vw}J_i,\ \partial_bJ_i)=\begin{cases}(\vw,\ 0)&\text{si }y_i(\vw^\T\vx_i+b)\ge1,\\(\vw-C\,y_i\vx_i,\ -C\,y_i)&\text{sinon,}\end{cases}
+\qquad\vw\leftarrow\vw-\eta\,\partial_{\vw}J_i,\quad b\leftarrow b-\eta\,\partial_bJ_i.\]
+
+\emph{Observation 2.} Sa marge vaut $m_2=0{,}5<1$ (calcul L3) : la hinge loss est active.
+\begin{align*}
+\partial_{\vw}J_2&=\vw-C\,y_2\,\vx_2=\begin{pmatrix}1\\-1\end{pmatrix}-2\times(-1)\begin{pmatrix}0\\1\end{pmatrix}=\begin{pmatrix}1\\1\end{pmatrix},\\
+\partial_bJ_2&=-C\,y_2=-2\times(-1)=2,\\
+\vw&\leftarrow\begin{pmatrix}1\\-1\end{pmatrix}-0{,}1\begin{pmatrix}1\\1\end{pmatrix}=\begin{pmatrix}0{,}9\\-1{,}1\end{pmatrix},\\
+b&\leftarrow0{,}5-0{,}1\times2=0{,}3.
+\end{align*}
+Contrôle : la nouvelle marge du point 2 est $y_2(\vw^\T\vx_2+b)=-(-1{,}1+0{,}3)=0{,}8$. Elle a augmenté, comme attendu.
+
+\emph{Observation 1.} Sa marge vaut $m_1=2{,}5\ge1$ : la hinge loss est nulle, seul le terme $\frac12\norm{\vw}^2$ agit.
+\begin{align*}
+\partial_{\vw}J_1&=\vw=\begin{pmatrix}1\\-1\end{pmatrix},\qquad\partial_bJ_1=0,\\
+\vw&\leftarrow(1-\eta)\,\vw=0{,}9\begin{pmatrix}1\\-1\end{pmatrix}=\begin{pmatrix}0{,}9\\-0{,}9\end{pmatrix},\qquad b\leftarrow0{,}5.
+\end{align*}
+
+\begin{resultat}
+Observation 2 : $\vw\leftarrow(0{,}9\,;\,-1{,}1)^\T$, $b\leftarrow0{,}3$. \quad Observation 1 : $\vw\leftarrow(0{,}9\,;\,-0{,}9)^\T$, $b$ inchangé.\\
+Un point hors de la marge ne fait que rétrécir $\vw$ ; un point dans la marge ou mal classé tire aussi $\vw$ vers $y_i\vx_i$.
+\end{resultat}
+\end{labcalc}
+
+\begin{labcalc}[marge et distances pour un $\vw$ donné]
+\question{}{$\vw=(3,4)^\T$, $b=-5$. Marge ; score, classe et distance à l'hyperplan des points $(2,1)$, $(1,0)$, $(1\,;\,0{,}75)$.}
+
+Formules (C4.22) : marge $=\dfrac2{\norm{\vw}}$, score $f(\vx)=\vw^\T\vx+b$, classe $\sign(f(\vx))$, distance
+$\dfrac{\abs{f(\vx)}}{\norm{\vw}}$.
+
+On a $\norm{\vw}=\sqrt{3^2+4^2}=5$, donc la marge vaut $\frac25=0{,}4$.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Point & $f(\vx)=3x_1+4x_2-5$ & classe & distance $\abs{f(\vx)}/5$\\\midrule
+$(2,1)$ & $6+4-5=5$ & $+1$ & $1$\\
+$(1,0)$ & $3+0-5=-2$ & $-1$ & $0{,}4$\\
+$(1\,;\,0{,}75)$ & $3+3-5=1$ & $+1$ & $0{,}2$\\\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{resultat}
+Marge $=0{,}4$. Distances : $1$ ; $0{,}4$ ; $0{,}2$. Le troisième point vérifie $f(\vx)=1$ : il est exactement sur la marge, à la
+distance $1/\norm{\vw}=0{,}2$ de la frontière, soit la moitié de la marge.
+\end{resultat}
+\end{labcalc}
+
+\begin{labcalc}[dual à deux points : matrices du QP, puis $\vw$ et $b$]
+\question{}{$\vx_1=(3,1)^\T$, $y_1=+1$ ; $\vx_2=(1,1)^\T$, $y_2=-1$ ; $C=1$. Matrices $\mK,\mP,\vq,\mA$ ; solution du dual ; $\vw$, $b$, marge.}
+
+\emph{Matrices} (\texttt{build\_svm\_dual\_qp}). La matrice de Gram est $\mK=\mX\mX^\T$, $K_{ij}=\vx_i^\T\vx_j$ :
+\[K_{11}=9+1=10,\quad K_{12}=K_{21}=3+1=4,\quad K_{22}=1+1=2.\]
+Le dual (C4.26), écrit en minimisation, est $\min_{\valpha}\frac12\valpha^\T\mP\valpha+\vq^\T\valpha$ s.c. $\mA\valpha=0$,
+$0\le\alpha_i\le C$, avec $P_{ij}=y_iy_jK_{ij}$ :
+\[\mK=\begin{pmatrix}10&4\\4&2\end{pmatrix},\qquad\mP=\begin{pmatrix}10&-4\\-4&2\end{pmatrix},\qquad
+\vq=\begin{pmatrix}-1\\-1\end{pmatrix},\qquad\mA=\vy^\T=\begin{pmatrix}1&-1\end{pmatrix}.\]
+
+\emph{Résolution.} La contrainte $\vy^\T\valpha=\alpha_1-\alpha_2=0$ impose $\alpha_1=\alpha_2=\alpha$. L'objectif dual (à maximiser) devient
+\begin{align*}
+\alpha_1+\alpha_2-\frac12\valpha^\T\mP\valpha&=2\alpha-\frac12\,\alpha^2\,(10-4-4+2)\\
+&=2\alpha-2\alpha^2.
+\end{align*}
+Sa dérivée $2-4\alpha$ s'annule en $\alpha=\frac12$, qui vérifie $0\le\alpha\le C=1$. Donc $\alpha_1=\alpha_2=\frac12$.
+
+\emph{Retour au primal} (\texttt{recover\_primal\_parameters}, C4.26). Les deux points vérifient $0<\alpha_i<C$ : ce sont des
+support vectors libres.
+\begin{align*}
+\vw&=\alpha_1y_1\vx_1+\alpha_2y_2\vx_2=\frac12\begin{pmatrix}3\\1\end{pmatrix}-\frac12\begin{pmatrix}1\\1\end{pmatrix}=\begin{pmatrix}1\\0\end{pmatrix},\\
+b&=y_1-\vw^\T\vx_1=1-3=-2&&\text{(et aussi $y_2-\vw^\T\vx_2=-1-1=-2$)}.
+\end{align*}
+Contrôle : $f(\vx_1)=3-2=1$ et $f(\vx_2)=1-2=-1$, les deux points sont sur la marge.
+
+\begin{resultat}
+$\alpha_1=\alpha_2=\frac12$, $\vw=(1,0)^\T$, $b=-2$, marge $=\dfrac2{\norm{\vw}}=2$. La frontière est la droite $x_1=2$, à mi-chemin
+entre les deux points, qui sont distants de $2$.
+\end{resultat}
+\end{labcalc}
+
+\begin{labcalc}[RBF kernel]
+\question{}{Pour les deux points de L6, matrice de Gram du RBF kernel avec $\gamma=0{,}5$.}
+
+Formule (C4.29) : $k(\vx_i,\vx_j)=\exp\bigl(-\gamma\norm{\vx_i-\vx_j}^2\bigr)$. Ici $\norm{\vx_1-\vx_2}^2=(3-1)^2+(1-1)^2=4$, donc
+\[k(\vx_1,\vx_2)=e^{-0{,}5\times4}=e^{-2}\approx0{,}1353,\qquad k(\vx_1,\vx_1)=k(\vx_2,\vx_2)=e^0=1.\]
+
+\begin{resultat}
+$\mK=\begin{pmatrix}1&0{,}1353\\0{,}1353&1\end{pmatrix}$ (arrondi à $10^{-4}$) ; elle remplace $\mX\mX^\T$ dans le dual du SVM.
+\end{resultat}
+\end{labcalc}
+
+\end{document}

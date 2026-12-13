@@ -1,0 +1,327 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+% Renvois vers les fiches de cours (numéros vérifiés dans les PDF compilés)
+\newcommand{\refMatrice}{C1.6}
+\newcommand{\refNoyau}{C1.18}
+\newcommand{\refProjDroite}{C1.26}
+\newcommand{\refProjPlan}{C1.28}
+\newcommand{\refSVD}{C2.11}
+\newcommand{\refTronc}{C2.19, C2.20}
+\newcommand{\refChain}{C3.4, C3.6}
+\newcommand{\refDual}{C4.14}
+\newcommand{\refNB}{C5.12}
+\newcommand{\refGauss}{C5.17}
+\newcommand{\refEM}{C5.20, C5.22}
+\newcommand{\refPropag}{C6.5}
+\newcommand{\refStat}{C6.7}
+\newcommand{\refFiltre}{C6.16}
+\newcommand{\refEntropie}{C7.3}
+\newcommand{\refCE}{C7.13, C7.16, C7.17}
+\begin{document}
+\fiche{ME}{Méthodes d'examen : les questions types}{Exam methods}
+
+\textit{Sources : annales 2024 et 2025, guide de révision de l'enseignant, TD1 à TD6, fiches C1 à C8. Une méthode par
+type de question, avec un exemple chiffré \textbf{différent des annales}. Renvois : « C2.9 » = fiche C2, énoncé n°9.
+Tous les exemples ont été vérifiés avec NumPy.}
+
+\section*{0. Avant de commencer}
+
+\begin{itemize}
+\item \textbf{Temps.} 1 h 30 pour 20 points : $4{,}5$ minutes par point. Un exercice à 4 points se fait en 18 minutes.
+\item \textbf{Rédaction} (demandée par le guide de révision) : écrire la \emph{formule} avant les \emph{nombres}, puis une
+  phrase de conclusion ; donner une interprétation courte quand l'énoncé la demande.
+\item \textbf{Calculatrice.} $\log_2 x = \dfrac{\ln x}{\ln 2}$ ; garder 3 ou 4 chiffres significatifs ; refaire à la
+  machine chaque produit de matrices $2\times 2$.
+\item \textbf{QCM} (3 choix) : ils testent les idées, pas les calculs. Les réponses sont dans la section « Questions de
+  révision » de chaque fiche de cours.
+\item \textbf{Ce qui revient chaque année} : les méthodes 1, 2, 4, 5 et 6 ci-dessous.
+\end{itemize}
+
+% --------------------------------------------------------------------
+\section*{1. Application linéaire : matrice, rank, kernel, image}
+
+\begin{methode}[Méthode 1 : étudier $\Phi : \R^n\to\R^m$ (\refMatrice, \refNoyau)]
+\begin{enumerate}
+\item \textbf{Transformation matrix.} Les colonnes de $\mA_\Phi$ sont les images $\Phi(\bm{e}_1), \dots, \Phi(\bm{e}_n)$.
+  En pratique : la ligne $i$ de $\mA_\Phi$ contient les coefficients de la $i$-ème sortie.
+\item \textbf{Rank.} Échelonner et compter les pivots. Pour une $2\times 2$ : $\det\neq 0\Rightarrow$ rank 2 ; $\det = 0$ et
+  $\mA\neq 0\Rightarrow$ rank 1.
+\item \textbf{Kernel.} Résoudre $\mA\vx = \vzero$. Rank plein en colonnes $\Rightarrow\ker = \{\vzero\}$. Sinon, exprimer les
+  variables liées en fonction des variables libres : un vecteur de base par variable libre.
+\item \textbf{Image.} $\Ima(\Phi)$ = espace engendré par les colonnes ; une base = les colonnes pivots.
+\item \textbf{Contrôle.} Rank--nullity : $\dim\ker(\Phi) + \dim\Ima(\Phi) = n$ (dimension de l'espace de départ).
+\end{enumerate}
+\end{methode}
+
+\begin{exemple}
+$\Phi(x_1, x_2) = (2x_1 + x_2,\ 4x_1 + 2x_2)$. $\mA_\Phi = \begin{bmatrix}2&1\\4&2\end{bmatrix}$, $\det = 0$ et $\mA_\Phi\neq 0$ :
+rank 1. Kernel : $2x_1 + x_2 = 0$, soit $\ker(\Phi) = \spn\{(1,-2)^\T\}$, dimension 1. Image : $\spn\{(1,2)^\T\}$, dimension
+1. Contrôle : $1 + 1 = 2$.
+\end{exemple}
+
+% --------------------------------------------------------------------
+\section*{2. SVD à la main d'une matrice $2\times 2$}
+
+\begin{methode}[Méthode 2 : $\mA = \mU\mSigma\mV^\T$ (\refSVD)]
+\begin{enumerate}
+\item Calculer $\mA^\T\mA$ (symétrique).
+\item Eigenvalues : $\lambda^2 - \tr(\mA^\T\mA)\,\lambda + \det(\mA^\T\mA) = 0$, rangées $\lambda_1\ge\lambda_2\ge 0$.
+\item Singular values : $\sigma_i = \sqrt{\lambda_i}$, et $\mSigma = \diag(\sigma_1, \sigma_2)$.
+\item Colonnes de $\mV$ : eigenvectors de $\mA^\T\mA$, \emph{normalisés}. Pour $\begin{bmatrix}a&b\\b&d\end{bmatrix}$ et
+  $b\neq 0$ : $\vv\propto(b,\ \lambda - a)$.
+\item Colonnes de $\mU$ : $\vu_i = \mA\vv_i/\sigma_i$ pour $\sigma_i > 0$. Si $\sigma_2 = 0$ : prendre pour $\vu_2$ un
+  vecteur unitaire orthogonal à $\vu_1$.
+\item Contrôles : $\sigma_1\sigma_2 = \abs{\det\mA}$ ; $\sigma_1^2 + \sigma_2^2$ = somme des carrés des coefficients de
+  $\mA$ ; nombre de $\sigma_i$ non nulles = rank.
+\end{enumerate}
+\end{methode}
+
+\begin{exemple}[rang 2]
+$\mA = \begin{bmatrix}3&0\\4&5\end{bmatrix}$. $\mA^\T\mA = \begin{bmatrix}25&20\\20&25\end{bmatrix}$ ;
+$\lambda^2 - 50\lambda + 225 = 0$ donne $\lambda_1 = 45$, $\lambda_2 = 5$ ; $\sigma_1 = 3\sqrt5\approx 6{,}708$,
+$\sigma_2 = \sqrt5\approx 2{,}236$. $\vv_1 = \tfrac{1}{\sqrt2}(1,1)^\T$, $\vv_2 = \tfrac{1}{\sqrt2}(1,-1)^\T$.
+$\vu_1 = \mA\vv_1/\sigma_1 = \tfrac{1}{\sqrt{10}}(1,3)^\T$, $\vu_2 = \mA\vv_2/\sigma_2 = \tfrac{1}{\sqrt{10}}(3,-1)^\T$.
+Contrôles : $\sigma_1\sigma_2 = 15 = \abs{\det\mA}$ ; $45 + 5 = 9 + 16 + 25$.
+\end{exemple}
+
+\begin{exemple}[rang 1]
+$\mA = \begin{bmatrix}1&2\\2&4\end{bmatrix}$. $\mA^\T\mA = \begin{bmatrix}5&10\\10&20\end{bmatrix}$, $\lambda_1 = 25$,
+$\lambda_2 = 0$ ; $\sigma_1 = 5$, $\sigma_2 = 0$, $\mSigma = \diag(5, 0)$. $\vv_1 = \tfrac{1}{\sqrt5}(1,2)^\T$,
+$\vu_1 = \mA\vv_1/5 = \tfrac{1}{\sqrt5}(1,2)^\T$ ; on complète avec $\vv_2 = \vu_2 = \tfrac{1}{\sqrt5}(2,-1)^\T$.
+\end{exemple}
+
+\textbf{Meilleure approximation de rang 1} (\refTronc) : $\mA_1 = \sigma_1\vu_1\vv_1^\T$. Pour le premier exemple,
+$\mA_1 = \begin{bmatrix}1{,}5&1{,}5\\4{,}5&4{,}5\end{bmatrix}$ ; on garde la direction dominante, on perd ce que portait
+$\sigma_2$ (erreur en spectral norm : $\norm{\mA - \mA_1}_2 = \sigma_2 = \sqrt5$).
+
+% --------------------------------------------------------------------
+\section*{3. Projection orthogonale}
+
+\begin{methode}[Méthode 3 : projeter $\vx$ sur $U$ (\refProjDroite, \refProjPlan)]
+\begin{itemize}
+\item \textbf{Sur une droite} $U = \spn\{\vb\}$ : $\pi_U(\vx) = \dfrac{\vb^\T\vx}{\vb^\T\vb}\,\vb$.
+\item \textbf{Sur un plan} $U = \spn\{\vb_1, \vb_2\}$, $\mB = [\vb_1\ \vb_2]$ : résoudre
+  $\mB^\T\mB\,\bm{\lambda} = \mB^\T\vx$ (système $2\times 2$), puis $\pi_U(\vx) = \mB\bm{\lambda}$. Si
+  $\vb_1\perp\vb_2$, la matrice $\mB^\T\mB$ est diagonale et $\lambda_i = \vb_i^\T\vx/\vb_i^\T\vb_i$.
+\item \textbf{Vérifier} : $\pi_U(\vx)\in U$ (c'est $\mB\bm{\lambda}$) ; le residual $\bm{r} = \vx - \pi_U(\vx)$ vérifie
+  $\bm{r}^\T\vb_i = 0$ pour chaque $\vb_i$. Distance : $d(\vx, U) = \norm{\bm{r}}$.
+\end{itemize}
+\end{methode}
+
+\begin{exemple}
+$\vx = (1,2,3)^\T$, $\vb_1 = (1,1,0)^\T$, $\vb_2 = (1,0,1)^\T$ (non orthogonaux).
+$\mB^\T\mB = \begin{bmatrix}2&1\\1&2\end{bmatrix}$, $\mB^\T\vx = (3, 4)^\T$. Inverse d'une $2\times 2$ :
+$\begin{bmatrix}a&b\\c&d\end{bmatrix}^{-1} = \tfrac{1}{ad - bc}\begin{bmatrix}d&-b\\-c&a\end{bmatrix}$, donc
+$\bm{\lambda} = \tfrac13\begin{bmatrix}2&-1\\-1&2\end{bmatrix}\begin{bmatrix}3\\4\end{bmatrix} = \bigl(\tfrac23, \tfrac53\bigr)^\T$.
+$\pi_U(\vx) = \tfrac23\vb_1 + \tfrac53\vb_2 = \bigl(\tfrac73, \tfrac23, \tfrac53\bigr)^\T$. Residual
+$\bm{r} = \bigl(-\tfrac43, \tfrac43, \tfrac43\bigr)^\T$ : $\bm{r}^\T\vb_1 = 0$ et $\bm{r}^\T\vb_2 = 0$.
+\end{exemple}
+
+% --------------------------------------------------------------------
+\section*{4. Jacobian d'une couche par la chain rule}
+
+\begin{methode}[Méthode 4 : dériver $f(\vx) = \mW\,\varphi(\mV\vx + \bm{c})$ (\refChain)]
+\begin{enumerate}
+\item \textbf{Dimensions d'abord.} Une fonction $\R^n\to\R^m$ a un Jacobian $m\times n$ (lignes = sorties, colonnes =
+  entrées). Écrire la chaîne $\vx\to\vz\to\varphi(\vz)\to f$ avec la dimension de chaque étage.
+\item \textbf{Jacobian de chaque étage.} Application affine $\vz = \mV\vx + \bm{c}$ : $\mV$. Fonction appliquée élément
+  par élément : matrice \emph{diagonale} $\diag(\varphi'(z_1), \dots, \varphi'(z_p))$. Produit par $\mW$ : $\mW$.
+\item \textbf{Chain rule.} Multiplier de la sortie vers l'entrée :
+  $J_f(\vx) = \mW\,\diag\bigl(\varphi'(\mV\vx + \bm{c})\bigr)\,\mV$.
+\item \textbf{Contrôle} : les dimensions intérieures s'enchaînent et le produit a la taille annoncée en 1.
+\end{enumerate}
+Dérivées utiles : $\sin' = \cos$ ; $\tanh' = 1 - \tanh^2$ ; sigmoid $\sigma' = \sigma(1 - \sigma)$ ; ReLU : $1$ si $u > 0$,
+$0$ sinon.
+\end{methode}
+
+\begin{exemple}
+$\vx\in\R^4$, $\mV\in\R^{3\times 4}$, $\bm{c}\in\R^3$, $\mW\in\R^{2\times 3}$, $\varphi = \tanh$. Alors $f : \R^4\to\R^2$ et
+$J_f(\vx) = \mW\,\diag\bigl(1 - \tanh^2(\mV\vx + \bm{c})\bigr)\,\mV\in\R^{2\times 4}$, avec
+$(2\times 3)(3\times 3)(3\times 4) = 2\times 4$.
+\end{exemple}
+
+% --------------------------------------------------------------------
+\section*{5. Du problème primal au problème dual}
+
+\begin{methode}[Méthode 5 : $\min f(\vx)$ sous contrainte d'inégalité (\refDual)]
+\begin{enumerate}
+\item \textbf{Forme standard.} Écrire la contrainte $g(\vx)\le 0$. Exemple : $\va^\T\vw\ge b$ devient $b - \va^\T\vw\le 0$.
+\item \textbf{Lagrangian.} $\Lc(\vx, \lambda) = f(\vx) + \lambda\,g(\vx)$ avec $\lambda\ge 0$.
+\item \textbf{Dual function.} Annuler $\nabla_{\vx}\Lc$ pour obtenir $\vx$ en fonction de $\lambda$, puis remplacer :
+  $D(\lambda) = \min_{\vx}\Lc(\vx,\lambda)$, fonction concave de $\lambda$.
+\item \textbf{Problème dual.} $\max_{\lambda\ge 0} D(\lambda)$ : annuler $D'(\lambda)$. Si la solution est négative,
+  $\lambda^\star = 0$.
+\item \textbf{Retour au primal.} $\vx^\star = \vx(\lambda^\star)$ ; vérifier la contrainte et
+  $\lambda^\star g(\vx^\star) = 0$ (complementary slackness).
+\end{enumerate}
+$\lambda^\star > 0$ : contrainte active, $g(\vx^\star) = 0$. $\lambda^\star = 0$ : contrainte inactive, le minimum sans
+contrainte était déjà admissible. $\lambda$ s'interprète comme le prix payé pour violer la contrainte.
+\end{methode}
+
+\begin{exemple}[contrainte active]
+$\min x^2 + y^2$ sous $x + y\ge 2$. Forme standard : $2 - x - y\le 0$.
+$\Lc = x^2 + y^2 + \lambda(2 - x - y)$ ; $2x - \lambda = 0$ et $2y - \lambda = 0$ donnent $x = y = \lambda/2$ ;
+$D(\lambda) = \tfrac{\lambda^2}{2} + \lambda(2 - \lambda) = -\tfrac{\lambda^2}{2} + 2\lambda$ ; $D'(\lambda) = -\lambda + 2 = 0$
+donne $\lambda^\star = 2 > 0$. Alors $x^\star = y^\star = 1$, $x^\star + y^\star = 2$ (contrainte active), et
+$f(1,1) = 2 = D(2)$.
+\end{exemple}
+
+\begin{exemple}[contrainte inactive]
+$\min (x - 1)^2$ sous $x\le 3$. $\Lc = (x-1)^2 + \lambda(x - 3)$ ; $x = 1 - \lambda/2$ ;
+$D(\lambda) = -\tfrac{\lambda^2}{4} - 2\lambda$ ; $D'(\lambda) = -\tfrac{\lambda}{2} - 2 < 0$ pour $\lambda\ge 0$, donc
+$\lambda^\star = 0$ et $x^\star = 1$, qui vérifie $1\le 3$.
+\end{exemple}
+
+% --------------------------------------------------------------------
+\section*{6. Naive Bayes}
+
+\begin{methode}[Méthode 6 : classer un exemple à partir d'une table (\refNB)]
+\begin{enumerate}
+\item \textbf{Priors.} $P(y) = N_y/N$.
+\item \textbf{Likelihoods.} $P(x_i = 1\mid y)$ = proportion des exemples de la classe $y$ qui ont $x_i = 1$ ; et
+  $P(x_i = 0\mid y) = 1 - P(x_i = 1\mid y)$.
+\item \textbf{Score de chaque classe.} $P(y)\prod_i P(x_i\mid y)$, avec les valeurs $x_i$ du nouvel exemple.
+\item \textbf{Décision.} La classe de plus grand score. Normaliser (diviser par la somme des scores) seulement si on
+  demande la posterior.
+\end{enumerate}
+Un seul facteur nul annule le score de la classe (zero count).
+\end{methode}
+
+\begin{exemple}
+8 messages, décrits par $(x_1, x_2)$. Spam (3 messages) : $(1,1)$, $(1,0)$, $(0,1)$. Ham (5 messages) : $(0,0)$,
+$(1,0)$, $(0,0)$, $(0,1)$, $(0,0)$.
+Priors : $3/8$ et $5/8$. Likelihoods :
+\[ P(x_1 = 1\mid\text{Spam}) = P(x_2 = 1\mid\text{Spam}) = \tfrac23, \qquad
+   P(x_1 = 1\mid\text{Ham}) = P(x_2 = 1\mid\text{Ham}) = \tfrac15 . \]
+Pour $\vx = (1, 0)$ :
+\[ \text{Spam} : \tfrac38\cdot\tfrac23\cdot\tfrac13 = \tfrac{1}{12}\approx 0{,}083, \qquad
+   \text{Ham} : \tfrac58\cdot\tfrac15\cdot\tfrac45 = \tfrac{1}{10} = 0{,}1 . \]
+Décision : Ham, avec $P(\text{Ham}\mid\vx) = 0{,}1/0{,}183\approx 0{,}545$. Le prior a fait pencher la balance.
+\end{exemple}
+
+% --------------------------------------------------------------------
+\section*{7. Gaussienne et transformation affine}
+
+\begin{methode}[Méthode 7 : loi de $Y = \mA X + \vb + \varepsilon$ (\refGauss)]
+Si $X\sim\Nc(\vmu, \mSigma)$ et $\varepsilon\sim\Nc(\vzero, \mSigma_\varepsilon)$ sont indépendants :
+\[ Y\sim\Nc\bigl(\mA\vmu + \vb,\ \ \mA\mSigma\mA^\T + \mSigma_\varepsilon\bigr). \]
+Calculer $\mA\mSigma$, puis $(\mA\mSigma)\mA^\T$, puis ajouter $\mSigma_\varepsilon$. Le vecteur $\vb$ décale la moyenne et ne
+touche pas la covariance. Contrôle : la covariance obtenue est symétrique.
+\end{methode}
+
+\begin{exemple}
+$\vmu = (1,1)^\T$, $\mSigma = \diag(2, 1)$, $\mA = \begin{bmatrix}1&1\\0&2\end{bmatrix}$, $\vb = (1, 0)^\T$,
+$\mSigma_\varepsilon = \mI_2$. Moyenne : $\mA\vmu + \vb = (2,2)^\T + (1,0)^\T = (3,2)^\T$.
+$\mA\mSigma = \begin{bmatrix}2&1\\0&2\end{bmatrix}$, $\mA\mSigma\mA^\T = \begin{bmatrix}3&2\\2&4\end{bmatrix}$, covariance
+$\begin{bmatrix}4&2\\2&5\end{bmatrix}$.
+\end{exemple}
+
+% --------------------------------------------------------------------
+\section*{8. Entropie, cross-entropy, KL divergence}
+
+\begin{methode}[Méthode 8 : les cinq quantités, en bits (\refEntropie, \refCE)]
+\begin{itemize}
+\item Entropy : $H(Y) = -\sum_y P(y)\log_2 P(y)$ (avec $0\log 0 = 0$).
+\item Conditional entropy : $H(Y\mid X) = \sum_x P(x)\,H(Y\mid X = x)$ : une entropie par ligne de la table, pondérée
+  par le poids de la ligne.
+\item Mutual information (= information gain du split sur $X$) : $I(Y; X) = H(Y) - H(Y\mid X)\ge 0$.
+\item Cross-entropy : $\mathrm{CE}(P, Q) = -\sum_y P(y)\log_2 Q(y)$. Label one-hot : $\mathrm{CE} = -\log_2 Q(\text{classe vraie})$.
+\item KL divergence : $\KL{P}{Q} = \sum_y P(y)\log_2\dfrac{P(y)}{Q(y)}\ge 0$, non symétrique, et
+  $\mathrm{CE}(P,Q) = H(P) + \KL{P}{Q}$.
+\end{itemize}
+\end{methode}
+
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+$p$ & $1/2$ & $1/3$ & $1/4$ & $1/5$ & $2/5$\\
+\midrule
+$H(p, 1-p)$ en bits & $1$ & $0{,}918$ & $0{,}811$ & $0{,}722$ & $0{,}971$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{exemple}
+$P = (\tfrac12, \tfrac12)$, $Q = (\tfrac14, \tfrac34)$. $H(P) = 1$ bit.
+$\mathrm{CE}(P,Q) = -\tfrac12\log_2\tfrac14 - \tfrac12\log_2\tfrac34 = 1 + 0{,}208 = 1{,}208$ bit.
+$\KL{P}{Q} = 1{,}208 - 1 = 0{,}208$ bit, alors que $\KL{Q}{P} = 0{,}189$ bit.
+\end{exemple}
+
+% --------------------------------------------------------------------
+\section*{9. Markov chain : propager, trouver la stationary distribution}
+
+\begin{methode}[Méthode 9 (\refPropag, \refStat)]
+\begin{itemize}
+\item \textbf{Transition matrix} $\mP$ : $P_{ij} = P(\text{aller en } j\mid\text{être en } i)$. Chaque \emph{ligne} somme à 1.
+\item \textbf{Propagation} : la distribution est un vecteur \emph{ligne}, à gauche de la matrice :
+  $\bm{p}^{(t+1)} = \bm{p}^{(t)}\mP$.
+\item \textbf{Stationary distribution} : résoudre $\vpi = \vpi\mP$ avec $\sum_i\pi_i = 1$. Les équations de $\vpi = \vpi\mP$
+  sont liées : en remplacer une par la normalisation.
+\end{itemize}
+Notations : le TD5 écrit $\mP$ et $\bm{p}^{(t)}$ ; la lecture 6 écrit la transition matrix $\mA$ et la distribution
+$\vpi_t$. C'est le même calcul.
+\end{methode}
+
+\begin{exemple}
+$\mP = \begin{bmatrix}0{,}8&0{,}2\\0{,}4&0{,}6\end{bmatrix}$, départ $\bm{p}^{(0)} = (1, 0)$.
+$\bm{p}^{(1)} = \bm{p}^{(0)}\mP = (0{,}8,\ 0{,}2)$, puis
+\[ \bm{p}^{(2)} = \bm{p}^{(1)}\mP = (0{,}8\cdot 0{,}8 + 0{,}2\cdot 0{,}4,\ \ 0{,}8\cdot 0{,}2 + 0{,}2\cdot 0{,}6) = (0{,}72,\ 0{,}28). \]
+Stationary : $\pi_1 = 0{,}8\pi_1 + 0{,}4\pi_2$ donne $\pi_1 = 2\pi_2$ ; avec $\pi_1 + \pi_2 = 1$ :
+$\vpi = (\tfrac23, \tfrac13)$.
+\end{exemple}
+
+% --------------------------------------------------------------------
+\section*{10. HMM : une étape de filtering}
+
+\begin{methode}[Méthode 10 : du belief $\bm{\alpha}_t$ au belief $\bm{\alpha}_{t+1}$ (\refFiltre)]
+\begin{enumerate}
+\item \textbf{Prédiction} (transition matrix $\mA$) : $\hat{\bm{\alpha}} = \bm{\alpha}_t\mA$.
+\item \textbf{Correction} (observation matrix $\mB$) : multiplier terme à terme par la \emph{colonne} de $\mB$ de
+  l'observation reçue : $\alpha'_i = \hat\alpha_i\,B_{i,o}$.
+\item \textbf{Normalisation} : $\bm{\alpha}_{t+1} = \bm{\alpha}'/\sum_i\alpha'_i$.
+\end{enumerate}
+\end{methode}
+
+\begin{exemple}
+$\mA = \begin{bmatrix}0{,}7&0{,}3\\0{,}4&0{,}6\end{bmatrix}$, $\mB = \begin{bmatrix}0{,}9&0{,}1\\0{,}2&0{,}8\end{bmatrix}$
+(lignes = états, colonnes = observations), $\bm{\alpha}_t = (0{,}5,\ 0{,}5)$, on observe la 2\textsuperscript{e} observation.
+Prédiction : $(0{,}55,\ 0{,}45)$. Correction : $(0{,}55\cdot 0{,}1,\ 0{,}45\cdot 0{,}8) = (0{,}055,\ 0{,}36)$, somme $0{,}415$.
+Belief : $(0{,}133,\ 0{,}867)$.
+\end{exemple}
+
+% --------------------------------------------------------------------
+\section*{11. Une itération d'EM pour un Gaussian mixture}
+
+\begin{methode}[Méthode 11 (\refEM)]
+\textbf{E-step} : responsabilités, par Bayes' rule,
+$r_{nk} = \dfrac{\pi_k\,\Nc(x_n\mid\mu_k, \sigma_k^2)}{\sum_j\pi_j\,\Nc(x_n\mid\mu_j, \sigma_j^2)}$ ; chaque ligne $n$ somme à 1.
+
+\textbf{M-step} : $N_k = \sum_n r_{nk}$,\quad $\mu_k = \dfrac{1}{N_k}\sum_n r_{nk}x_n$,\quad
+$\sigma_k^2 = \dfrac{1}{N_k}\sum_n r_{nk}(x_n - \mu_k)^2$,\quad $\pi_k = \dfrac{N_k}{N}$.
+
+Exercice complet à la main : fiche du lab GMM et son corrigé.
+\end{methode}
+
+% --------------------------------------------------------------------
+\section*{Synthèse : type de question $\to$ méthode}
+
+\begin{tabularx}{\linewidth}{@{}XlX@{}}
+\toprule
+Question & Méthode & Où s'entraîner\\
+\midrule
+« Find the transformation matrix, rank, kernel, image » & 1 & Annales ex. 1 ; TD1 ex. 2\\
+« Perform the SVD / compute the singular values » & 2 & Annales ex. 1 (d) ; TD2\\
+« Find the orthogonal projection onto $U$ » & 3 & Annale 2024 ex. 2 ; TD1 ex. 5\\
+« Dimensions of the Jacobian, compute it with the chain rule » & 4 & Annales 2024 ex. 4, 2025 ex. 3 ; TD3\\
+« Write the Lagrangian, derive the dual function, find $\lambda^\star$ » & 5 & Annales 2024 ex. 3, 2025 ex. 2 ; TD4 ex. 1\\
+« Classify with Naive Bayes » & 6 & Annales ex. 5\\
+« Distribution of $Y = \mA X + \vb + \varepsilon$ » & 7 & Annale 2025 ex. 4\\
+« Entropy in bits, mutual information, cross-entropy, KL » & 8 & Annale 2025 ex. 5 (a) ; TD6\\
+« Distribution after two steps, stationary distribution, PageRank » & 9 & TD5 q. 1--8\\
+« One filtering step of an HMM » & 10 & TD5 q. 9--12\\
+« One E-step and one M-step » & 11 & Lab GMM\\
+QCM sur les idées du cours & --- & « Questions de révision » de C1 à C8 ; QCM8\\
+\bottomrule
+\end{tabularx}
+
+\end{document}

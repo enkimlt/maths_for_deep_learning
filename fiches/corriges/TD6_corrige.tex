@@ -1,0 +1,518 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+\usepackage{tikz}
+\usetikzlibrary{babel}
+
+% ---------- Macros locales au corrigé --------------------------
+\newtcolorbox{resultat}{enhanced,breakable,sharp corners,boxrule=0.5pt,colback=white,colframe=black,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newcommand{\question}[2]{\par\medskip\noindent\textbf{\ifx\relax#1\relax Question.\else Question~#1.\fi}~\textit{#2}\par\smallskip}
+\newcommand{\CE}{\mathrm{CE}}
+\newcommand{\IG}{\mathrm{IG}}
+\newcommand{\lb}{\log_2}
+\newcommand{\en}[1]{{\NoAutoSpacing #1}}% texte anglais : pas d'espace avant ? et :
+\newcommand{\Sp}{\text{Spam}}
+\newcommand{\Pro}{\text{Promo}}
+\newcommand{\Pers}{\text{Personal}}
+% L'énoncé du TD6 est découpé en « Part 1 » ... « Part 5 » : même présentation que l'environnement exo.
+\newcounter{partie}
+\newenvironment{partie}[1][]{\refstepcounter{partie}\par\medskip
+  \noindent{\large\bfseries Part~\thepartie}\ifx\relax#1\relax\else~{\large\bfseries -- #1}\fi\par\nopagebreak\smallskip}{\par}
+
+\begin{document}
+\fiche{TD6c}{Corrigé du TD6}{Information theory in machine learning: the mail filter}
+
+\textit{À lire après avoir cherché. Les renvois « C7.9 » désignent l'énoncé n°9 de la fiche de cours C7 ; « méthode B »
+désigne l'encadré vert correspondant de C7. Tous les logarithmes sont en base 2 et les résultats en bits. Les valeurs
+décimales sont arrondies à $10^{-3}$.}
+
+\medskip
+\textbf{Données.} 16 emails, classes dans l'ordre (Spam, Promo, Personal), features $L$ (link) et $D$ (discount).
+\begin{center}\small
+\begin{tabular}{cc|ccc|c}
+\toprule
+$L$ & $D$ & Spam & Promo & Personal & total\\\midrule
+1 & 1 & 4 & 2 & 0 & 6\\
+1 & 0 & 2 & 0 & 0 & 2\\
+0 & 1 & 0 & 2 & 0 & 2\\
+0 & 0 & 2 & 0 & 4 & 6\\\midrule
+\multicolumn{2}{c|}{total} & 8 & 4 & 4 & 16\\\bottomrule
+\end{tabular}
+\qquad
+\begin{tabular}{l}
+Valeurs utilisées :\\
+$\lb3\approx1{,}585$\\
+$H(\frac23,\frac13)=\lb3-\frac23\approx0{,}918$\\
+$H(\frac34,\frac14)=2-\frac34\lb3\approx0{,}811$
+\end{tabular}
+\end{center}
+
+% =================================================================
+\begin{partie}[\en{How much information does a label carry?}]
+
+\question{(a)}{Distribution $P(Y)$, self-information de chaque classe, classe la plus « surprenante ».}
+
+$Y$ est la classe d'un email tiré au hasard parmi les 16 : chaque probabilité est l'effectif de la classe divisé
+par 16 (ligne « total » de la table).
+\[P(Y=\Sp)=\frac8{16}=\frac12,\qquad P(Y=\Pro)=\frac4{16}=\frac14,\qquad P(Y=\Pers)=\frac4{16}=\frac14.\]
+La self-information d'une classe est $I(y)=-\lb P(y)$ (C7.1) :
+\begin{align*}
+I(\Sp)&=-\lb\tfrac12=1\text{ bit},\\
+I(\Pro)&=-\lb\tfrac14=2\text{ bits},\\
+I(\Pers)&=-\lb\tfrac14=2\text{ bits}.
+\end{align*}
+La classe la plus surprenante est la moins probable : ici Promo et Personal, à égalité.
+
+\emph{Remarque sur l'énoncé.} La question est au singulier (« which class »), mais deux classes ont la même
+probabilité $\frac14$, donc la même self-information.
+% À VÉRIFIER : TD6 Part 1(a), « Which class is the most surprising? » : Promo et Personal sont à égalité (1/4 chacune).
+
+\begin{resultat}
+$P(Y)=\bigl(\frac12,\frac14,\frac14\bigr)$ ; $I(\Sp)=1$ bit, $I(\Pro)=I(\Pers)=2$ bits. Les classes les plus
+surprenantes sont Promo et Personal ; voir un Spam n'apporte qu'un bit.
+\end{resultat}
+
+\question{(b)}{Entropy $H(Y)$.}
+
+L'entropy est la self-information moyenne (C7.3, méthode A) :
+\begin{align*}
+H(Y)&=-\sum_yP(y)\lb P(y)=\sum_yP(y)\,I(y)\\
+&=\tfrac12\times1+\tfrac14\times2+\tfrac14\times2\\
+&=1{,}5\text{ bits}.
+\end{align*}
+Contrôle : $0\le1{,}5\le\lb3\approx1{,}585$ (C7.4).
+
+\begin{resultat}
+$H(Y)=1{,}5$ bits : il faut en moyenne $1{,}5$ bits pour transmettre la classe d'un email.
+\end{resultat}
+
+\question{(c)}{Arbre de questions yes/no, mot de code de chaque classe, longueur moyenne, comparaison avec $H(Y)$.}
+
+On pose d'abord la question sur la classe la plus probable, pour la régler en une seule question. On code « yes »
+par \texttt{0} et « no » par \texttt{1} ; le mot de code d'une classe est la suite des réponses qui y mène.
+\begin{center}
+\begin{tikzpicture}[font=\small,
+  q/.style={draw,rounded corners=2pt,inner sep=4pt},
+  f/.style={draw,fill=black!6,inner sep=4pt}]
+  \node[q] (a) at (0,0) {\en{Is it Spam?}};
+  \node[f] (s) at (-2.6,-1.3) {Spam : \texttt{0}};
+  \node[q] (b) at (2.6,-1.3) {\en{Is it Promo?}};
+  \node[f] (p) at (0.6,-2.6) {Promo : \texttt{10}};
+  \node[f] (r) at (4.6,-2.6) {Personal : \texttt{11}};
+  \draw (a) -- node[above left=-1pt] {yes (\texttt{0})} (s);
+  \draw (a) -- node[above right=-1pt] {no (\texttt{1})} (b);
+  \draw (b) -- node[above left=-1pt] {yes (\texttt{0})} (p);
+  \draw (b) -- node[above right=-1pt] {no (\texttt{1})} (r);
+\end{tikzpicture}
+\end{center}
+Les longueurs des mots sont $\ell(\Sp)=1$, $\ell(\Pro)=\ell(\Pers)=2$. La longueur moyenne est
+\begin{align*}
+\bar\ell&=\sum_yP(y)\,\ell(y)\\
+&=\tfrac12\times1+\tfrac14\times2+\tfrac14\times2\\
+&=1{,}5\text{ bits par email}.
+\end{align*}
+C'est exactement $H(Y)$. Chaque mot a pour longueur $-\lb P(y)=I(y)$ (C7.18), ce qui est possible parce que les
+probabilités sont des puissances de $\frac12$. L'entropy étant le nombre moyen minimal de bits par résultat (C7.3),
+aucun code ne fait mieux.
+
+\begin{resultat}
+Code : Spam $=\texttt{0}$, Promo $=\texttt{10}$, Personal $=\texttt{11}$. Longueur moyenne $\bar\ell=1{,}5$ bits
+$=H(Y)$ : ce code est optimal.
+\end{resultat}
+
+\question{(d)}{$H(Y)$ si les trois classes étaient équiprobables ; pourquoi l'entropy de notre boîte est plus petite.}
+
+Pour une distribution uniforme sur $K=3$ classes, l'entropy atteint sa borne supérieure (C7.4) :
+\begin{align*}
+H_{\text{unif}}&=-3\times\tfrac13\lb\tfrac13\\
+&=\lb3\approx1{,}585\text{ bits}.
+\end{align*}
+Notre boîte n'est pas uniforme : un email sur deux est un Spam, la classe est donc un peu plus prévisible. Or
+l'entropy vaut $\lb K$ seulement pour la distribution uniforme ; tout écart à l'uniforme réduit l'incertitude.
+
+\begin{resultat}
+Classes équiprobables : $H=\lb3\approx1{,}585$ bits, le maximum pour trois classes. Notre boîte a
+$H(Y)=1{,}5<1{,}585$ car sa distribution n'est pas uniforme (le Spam domine).
+\end{resultat}
+\end{partie}
+
+% =================================================================
+\begin{partie}[\en{Which feature tells us the most about the class?}]
+
+On regroupe les lignes de la table selon la valeur de $D$ : $D=1$ réunit $(L,D)=(1,1)$ et $(0,1)$, $D=0$ réunit
+$(1,0)$ et $(0,0)$.
+\begin{center}\small
+\begin{tabular}{c|ccc|c}
+ & Spam & Promo & Personal & total\\\hline
+$D=1$ & $4+0=4$ & $2+2=4$ & $0+0=0$ & 8\\
+$D=0$ & $2+2=4$ & $0+0=0$ & $0+4=4$ & 8\\\hline
+total & 8 & 4 & 4 & 16
+\end{tabular}
+\end{center}
+
+\question{(a)}{Distributions de $Y$ sachant $D=1$ et $D=0$ ; $H(Y\mid D=1)$, $H(Y\mid D=0)$, $H(Y\mid D)$.}
+
+On divise chaque ligne par son total (méthode B, étape 2) :
+\[P(Y\mid D=1)=\bigl(\tfrac48,\tfrac48,0\bigr)=\bigl(\tfrac12,\tfrac12,0\bigr),\qquad
+P(Y\mid D=0)=\bigl(\tfrac48,0,\tfrac48\bigr)=\bigl(\tfrac12,0,\tfrac12\bigr).\]
+Entropy de chaque distribution conditionnelle, avec la convention $0\log0=0$ :
+\begin{align*}
+H(Y\mid D=1)&=-\tfrac12\lb\tfrac12-\tfrac12\lb\tfrac12=1\text{ bit},\\
+H(Y\mid D=0)&=-\tfrac12\lb\tfrac12-\tfrac12\lb\tfrac12=1\text{ bit}.
+\end{align*}
+La conditional entropy est leur moyenne pondérée par $P(D=d)$ (C7.7) :
+\begin{align*}
+H(Y\mid D)&=P(D=1)\,H(Y\mid D=1)+P(D=0)\,H(Y\mid D=0)\\
+&=\tfrac8{16}\times1+\tfrac8{16}\times1\\
+&=1\text{ bit}.
+\end{align*}
+
+\begin{resultat}
+$P(Y\mid D=1)=(\frac12,\frac12,0)$, $P(Y\mid D=0)=(\frac12,0,\frac12)$ ;
+$H(Y\mid D=1)=H(Y\mid D=0)=1$ bit ; $H(Y\mid D)=1$ bit. Une fois $D$ connu, il reste à départager deux classes
+équiprobables.
+\end{resultat}
+
+\question{(b)}{Joint entropy $H(Y,D)$ par la loi jointe ; vérifier la chain rule $H(Y,D)=H(D)+H(Y\mid D)$.}
+
+La loi jointe s'obtient en divisant chaque case de la table $Y\times D$ par 16 :
+\begin{align*}
+P(\Sp,1)=P(\Pro,1)=P(\Sp,0)=P(\Pers,0)&=\tfrac4{16}=\tfrac14,\\
+P(\Pers,1)=P(\Pro,0)&=0.
+\end{align*}
+Joint entropy (C7.7) :
+\begin{align*}
+H(Y,D)&=-\sum_{y,d}P(y,d)\lb P(y,d)\\
+&=-4\times\tfrac14\lb\tfrac14&&\text{(quatre cases à $\tfrac14$, deux cases nulles)}\\
+&=2\text{ bits}.
+\end{align*}
+Par ailleurs $P(D=1)=P(D=0)=\frac8{16}=\frac12$, donc $H(D)=H(\frac12)=1$ bit. Chain rule (C7.8) :
+\begin{align*}
+H(D)+H(Y\mid D)&=1+1\\
+&=2\text{ bits}=H(Y,D).
+\end{align*}
+
+\begin{resultat}
+$H(Y,D)=2$ bits, $H(D)=1$ bit, et $H(D)+H(Y\mid D)=1+1=2$ : la chain rule est vérifiée.
+\end{resultat}
+
+\question{(c)}{Mutual information $I(Y;D)=H(Y)-H(Y\mid D)$.}
+
+Avec $H(Y)=1{,}5$ (Part 1) et $H(Y\mid D)=1$ (question (a)), par définition (C7.9) :
+\begin{align*}
+I(Y;D)&=H(Y)-H(Y\mid D)\\
+&=1{,}5-1\\
+&=0{,}5\text{ bit}.
+\end{align*}
+Contrôle par l'autre expression : $H(Y)+H(D)-H(Y,D)=1{,}5+1-2=0{,}5$.
+
+\begin{resultat}
+$I(Y;D)=0{,}5$ bit : connaître $D$ retire un tiers de l'incertitude sur la classe ($0{,}5$ bit sur $1{,}5$).
+\end{resultat}
+
+\question{(d)}{Diagramme de Venn de $H(Y)$, $H(D)$, $I(Y;D)$ ; avec $H(Y\mid L)\approx1{,}156$ et $I(Y;L)\approx0{,}344$,
+quelle feature utiliser d'abord ?}
+
+Les trois régions du diagramme (C7.9) sont $H(Y\mid D)=1$, $I(Y;D)=0{,}5$ et
+$H(D\mid Y)=H(D)-I(Y;D)=1-0{,}5=0{,}5$ ; leur somme est $H(Y,D)=2$ bits.
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \draw[fill=blue!12] (0,0) circle (2.1);
+  \draw[fill=red!12,fill opacity=0.55] (2.7,0) circle (1.9);
+  \draw (0,0) circle (2.1);
+  \node[align=center] at (-0.75,0) {$H(Y\mid D)$\\$=1$};
+  \node[align=center] at (1.45,0) {\footnotesize $I(Y;D)$\\\footnotesize $=0{,}5$};
+  \node[align=center] at (3.4,0) {$H(D\mid Y)$\\$=0{,}5$};
+  \node at (-1.0,2.35) {$H(Y)=1{,}5$};
+  \node at (3.4,2.15) {$H(D)=1$};
+  \node at (1.3,-2.4) {réunion : $H(Y,D)=2$ bits};
+\end{tikzpicture}
+\end{center}
+Contrôle des valeurs données pour $L$ : $L=1$ regroupe les effectifs $(6,2,0)$, soit $(\frac34,\frac14,0)$, et $L=0$
+regroupe $(2,2,4)$, soit $(\frac14,\frac14,\frac12)$. Donc
+\begin{align*}
+H(Y\mid L)&=\tfrac8{16}\,H\bigl(\tfrac34,\tfrac14\bigr)+\tfrac8{16}\,H\bigl(\tfrac14,\tfrac14,\tfrac12\bigr)\\
+&=\tfrac12\times0{,}811+\tfrac12\times1{,}5\\
+&\approx1{,}156\text{ bits},\\
+I(Y;L)&=1{,}5-1{,}156\approx0{,}344\text{ bit}.
+\end{align*}
+On compare les deux mutual informations : $I(Y;D)=0{,}5>I(Y;L)\approx0{,}344$.
+
+\begin{resultat}
+Venn : $H(Y\mid D)=1$, $I(Y;D)=0{,}5$, $H(D\mid Y)=0{,}5$, réunion $H(Y,D)=2$ bits. Le filtre doit utiliser
+d'abord $D$ : c'est la feature qui partage le plus d'information avec la classe, donc celle qui laisse le moins
+d'incertitude ($H(Y\mid D)=1<H(Y\mid L)\approx1{,}156$).
+\end{resultat}
+\end{partie}
+
+% =================================================================
+\begin{partie}[\en{Growing a decision tree}]
+
+\question{(a)}{Information gain d'un split de la racine sur $D$, puis sur $L$ ; comparer avec la Part 2.}
+
+Formule (C7.11, méthode C) :
+\[\IG=H(\text{parent})-\sum_{\text{children}}\frac{n_{\text{child}}}{n_{\text{parent}}}\,H(\text{child}).\]
+À la racine, le parent contient les 16 emails : $H(\text{parent})=H(Y)=1{,}5$ bits.
+
+Split sur $D$ : deux branches de 8 emails, d'entropies $H(Y\mid D=1)=1$ et $H(Y\mid D=0)=1$ (Part 2).
+\begin{align*}
+\IG(D)&=1{,}5-\bigl(\tfrac8{16}\times1+\tfrac8{16}\times1\bigr)\\
+&=1{,}5-1\\
+&=0{,}5\text{ bit}.
+\end{align*}
+Split sur $L$ : deux branches de 8 emails, d'entropies $H(\frac34,\frac14)\approx0{,}811$ et
+$H(\frac14,\frac14,\frac12)=1{,}5$.
+\begin{align*}
+\IG(L)&=1{,}5-\bigl(\tfrac8{16}\times0{,}811+\tfrac8{16}\times1{,}5\bigr)\\
+&=1{,}5-1{,}156\\
+&\approx0{,}344\text{ bit}.
+\end{align*}
+On retrouve exactement $I(Y;D)$ et $I(Y;L)$ : la moyenne pondérée des entropies des branches est la conditional
+entropy $H(Y\mid\text{feature})$, donc l'information gain est la mutual information entre la feature et la classe
+(C7.11).
+
+\begin{resultat}
+$\IG(D)=0{,}5$ bit et $\IG(L)\approx0{,}344$ bit. Ce sont les mutual informations de la Part 2 :
+$\IG(Y,X)=I(X;Y)$. ID3 splitte la racine sur $D$.
+\end{resultat}
+
+\question{(b)}{Racine splittée sur $D$ ; dans chaque branche, information gain du split sur $L$.}
+
+Dans une branche, le parent est la branche elle-même : on recalcule $H(\text{parent})$ avec ses 8 emails.
+
+\emph{Branche $D=1$} : effectifs $(4,4,0)$, donc $H(\text{parent})=1$ bit. Le split sur $L$ donne
+\begin{itemize}
+  \item $L=1$ : 6 emails, effectifs $(4,2,0)$, distribution $(\frac23,\frac13,0)$, entropy $H(\frac23,\frac13)\approx0{,}918$ ;
+  \item $L=0$ : 2 emails, effectifs $(0,2,0)$, feuille pure, entropy $0$.
+\end{itemize}
+\begin{align*}
+\IG(L\mid D=1)&=1-\bigl(\tfrac68\times0{,}918+\tfrac28\times0\bigr)\\
+&=1-0{,}689\\
+&\approx0{,}311\text{ bit}.
+\end{align*}
+\emph{Branche $D=0$} : effectifs $(4,0,4)$, donc $H(\text{parent})=1$ bit. Le split sur $L$ donne
+\begin{itemize}
+  \item $L=1$ : 2 emails, effectifs $(2,0,0)$, feuille pure, entropy $0$ ;
+  \item $L=0$ : 6 emails, effectifs $(2,0,4)$, distribution $(\frac13,0,\frac23)$, entropy $H(\frac13,\frac23)\approx0{,}918$.
+\end{itemize}
+\begin{align*}
+\IG(L\mid D=0)&=1-\bigl(\tfrac28\times0+\tfrac68\times0{,}918\bigr)\\
+&=1-0{,}689\\
+&\approx0{,}311\text{ bit}.
+\end{align*}
+
+\begin{resultat}
+Dans chacune des deux branches, le split sur $L$ a un information gain d'environ $0{,}311$ bit ($>0$) : on splitte
+les deux branches sur $L$.
+\end{resultat}
+
+\question{(c)}{Arbre final (profondeur 2) et distribution prédite $Q(Y\mid\text{feuille})$ dans chaque feuille.}
+
+Les quatre feuilles correspondent aux quatre lignes $(L,D)$ de la table. Dans chaque feuille, $Q$ est la fréquence
+des classes des emails d'entraînement : la ligne divisée par son total. Effectifs et $Q$ sont donnés dans l'ordre
+(Spam, Promo, Personal).
+\begin{center}
+\begin{tikzpicture}[font=\small,
+  q/.style={draw,rounded corners=2pt,inner sep=4pt,align=center},
+  f/.style={draw,fill=black!6,inner sep=3pt,align=center}]
+  \node[q] (r) at (0,0) {$D$ (discount) ?\\16 emails $(8,4,4)$};
+  \node[q] (a) at (-4,-1.7) {$L$ (link) ?\\8 emails $(4,4,0)$};
+  \node[q] (b) at (4,-1.7) {$L$ (link) ?\\8 emails $(4,0,4)$};
+  \node[f] (a1) at (-6,-3.7) {$(4,2,0)$\\$Q=(\frac23,\frac13,0)$};
+  \node[f] (a0) at (-2,-3.7) {$(0,2,0)$\\$Q=(0,1,0)$};
+  \node[f] (b1) at (2,-3.7) {$(2,0,0)$\\$Q=(1,0,0)$};
+  \node[f] (b0) at (6,-3.7) {$(2,0,4)$\\$Q=(\frac13,0,\frac23)$};
+  \draw (r) -- node[above left] {$D=1$} (a);
+  \draw (r) -- node[above right] {$D=0$} (b);
+  \draw (a) -- node[left] {$L=1$} (a1);
+  \draw (a) -- node[right] {$L=0$} (a0);
+  \draw (b) -- node[left] {$L=1$} (b1);
+  \draw (b) -- node[right] {$L=0$} (b0);
+\end{tikzpicture}
+\end{center}
+
+\begin{resultat}
+Arbre : racine sur $D$, puis $L$ dans chaque branche. Feuilles, dans l'ordre (Spam, Promo, Personal) :
+\begin{center}
+\begin{tabular}{l|cccc}
+feuille & $D=1,\ L=1$ & $D=1,\ L=0$ & $D=0,\ L=1$ & $D=0,\ L=0$\\\hline
+$Q(Y\mid\text{feuille})$ & $(\frac23,\frac13,0)$ & $(0,1,0)$ & $(1,0,0)$ & $(\frac13,0,\frac23)$
+\end{tabular}
+\end{center}
+Deux feuilles sont pures (Promo sûr, Spam sûr) ; les deux autres gardent une entropy de $0{,}918$ bit.
+\end{resultat}
+\end{partie}
+
+% =================================================================
+\begin{partie}[\en{How good are the predictions? (cross-entropy loss)}]
+
+\question{(a)}{Email avec un lien et « discount », de classe Spam (label one-hot) : cross-entropy loss. Et s'il
+était Promo ?}
+
+L'email a $L=1$ et $D=1$ : il tombe dans la feuille $Q=(\frac23,\frac13,0)$. Son label est one-hot,
+$P=(1,0,0)$, donc dans la cross-entropy (C7.13, méthode D) seul le terme de la vraie classe reste :
+\begin{align*}
+\CE(P,Q)&=-\sum_yP(y)\lb Q(y)\\
+&=-\lb Q(\Sp)\\
+&=-\lb\tfrac23=\lb3-1\\
+&\approx0{,}585\text{ bit}.
+\end{align*}
+Si l'email était un Promo, $P=(0,1,0)$ et
+\begin{align*}
+\CE(P,Q)&=-\lb Q(\Pro)\\
+&=-\lb\tfrac13=\lb3\\
+&\approx1{,}585\text{ bits}.
+\end{align*}
+
+\begin{resultat}
+Spam : $\CE=-\lb\frac23\approx0{,}585$ bit. Promo : $\CE=-\lb\frac13\approx1{,}585$ bits. Moins le modèle donne de
+probabilité à la vraie classe, plus la loss est grande.
+\end{resultat}
+
+\question{(b)}{Perplexity $2^{\CE}$ pour l'email Spam de (a) ; interprétation.}
+
+Avec la cross-entropy en bits (C7.15) :
+\begin{align*}
+\mathrm{PPL}&=2^{\CE}\\
+&=2^{-\lb\frac23}\\
+&=\tfrac32=1{,}5.
+\end{align*}
+C'est l'inverse de la probabilité donnée à la vraie classe, $1/Q(\Sp)$.
+
+\begin{resultat}
+$\mathrm{PPL}=1{,}5$ : sur cet email, le modèle hésite comme entre $1{,}5$ classes équiprobables, c'est-à-dire entre
+la certitude (perplexity $1$) et un tirage à pile ou face entre deux classes (perplexity $2$).
+\end{resultat}
+
+\question{(c)}{Cross-entropy moyenne de l'arbre sur les 16 emails d'entraînement ; montrer qu'elle vaut $H(Y\mid D,L)$.}
+
+La loss d'un email d'entraînement est $-\lb Q(\text{sa classe}\mid\text{sa feuille})$ : elle ne dépend que de sa
+feuille et de sa classe.
+\begin{center}\small
+\begin{tabular}{l|c|l|c|c}
+feuille & $Q$ & classe & nombre d'emails & loss par email\\\hline
+$D=1,\ L=1$ & $(\frac23,\frac13,0)$ & Spam & 4 & $-\lb\frac23\approx0{,}585$\\
+ & & Promo & 2 & $-\lb\frac13\approx1{,}585$\\
+$D=1,\ L=0$ & $(0,1,0)$ & Promo & 2 & $-\lb1=0$\\
+$D=0,\ L=1$ & $(1,0,0)$ & Spam & 2 & $-\lb1=0$\\
+$D=0,\ L=0$ & $(\frac13,0,\frac23)$ & Spam & 2 & $-\lb\frac13\approx1{,}585$\\
+ & & Personal & 4 & $-\lb\frac23\approx0{,}585$
+\end{tabular}
+\end{center}
+Cross-entropy moyenne :
+\begin{align*}
+\overline{\CE}&=\frac1{16}\sum_{i=1}^{16}\bigl(-\lb Q(y_i\mid\text{feuille}_i)\bigr)\\
+&=\frac1{16}\Bigl(8\times\lb\tfrac32+4\times\lb3\Bigr)&&\text{(8 emails à $0{,}585$, 4 à $1{,}585$, 4 à $0$)}\\
+&=\frac1{16}\bigl(12\lb3-8\bigr)\\
+&=\tfrac34\lb3-\tfrac12\\
+&\approx0{,}689\text{ bit}.
+\end{align*}
+Numériquement : $(8\times0{,}585+4\times1{,}585)/16=11{,}02/16\approx0{,}689$.
+
+Conditional entropy sachant les deux features : moyenne des entropies des quatre feuilles, pondérée par leur taille
+(C7.7) :
+\begin{align*}
+H(Y\mid D,L)&=\sum_{\text{feuilles}}\frac{n_{\text{feuille}}}{16}\,H(Y\mid\text{feuille})\\
+&=\tfrac6{16}\times0{,}918+\tfrac2{16}\times0+\tfrac2{16}\times0+\tfrac6{16}\times0{,}918\\
+&=\tfrac{12}{16}\times0{,}918\\
+&\approx0{,}689\text{ bit}.
+\end{align*}
+Les deux valeurs coïncident, et ce n'est pas un hasard. Dans une feuille de $n_f$ emails dont $n_{f,y}$ de classe $y$,
+l'arbre prédit $Q(y\mid f)=n_{f,y}/n_f$. La somme des losses de la feuille vaut donc
+\begin{align*}
+\sum_yn_{f,y}\bigl(-\lb Q(y\mid f)\bigr)&=n_f\sum_y\frac{n_{f,y}}{n_f}\bigl(-\lb Q(y\mid f)\bigr)\\
+&=n_f\Bigl(-\sum_yQ(y\mid f)\lb Q(y\mid f)\Bigr)\\
+&=n_f\,H(Y\mid f).
+\end{align*}
+En sommant sur les feuilles et en divisant par 16 :
+\[\overline{\CE}=\sum_f\frac{n_f}{16}\,H(Y\mid f)=H(Y\mid D,L).\]
+
+\begin{resultat}
+$\overline{\CE}=\frac34\lb3-\frac12\approx0{,}689$ bit $=H(Y\mid D,L)$. Comme l'arbre prédit dans chaque feuille les
+fréquences exactes des classes, sa cross-entropy moyenne atteint la conditional entropy, qui est le plancher de la
+loss (C7.12) : avec $D$ et $L$ seuls, aucun modèle ne fait mieux sur ces données.
+\end{resultat}
+
+\question{(d)}{Un email Personal contient un lien et « discount » : sa loss ? Pourquoi est-ce un problème pour
+l'entraînement et pour l'évaluation ?}
+
+L'email tombe dans la feuille $D=1,\ L=1$, où $Q=(\frac23,\frac13,0)$ : aucun email Personal d'entraînement n'y
+figurait, donc $Q(\Pers)=0$. Avec le label one-hot $P=(0,0,1)$ :
+\begin{align*}
+\CE(P,Q)&=-\lb Q(\Pers)\\
+&=-\lb0\\
+&=+\infty.
+\end{align*}
+
+\begin{resultat}
+La loss est infinie : le modèle affirmait avec certitude (probabilité $0$) qu'un tel email n'est jamais Personal.
+\begin{itemize}
+  \item \textbf{Évaluation} : un seul email de ce type rend la cross-entropy moyenne infinie, quelle que soit la
+  qualité des autres prédictions ; on ne peut plus comparer deux modèles.
+  \item \textbf{Entraînement} : une loss infinie domine toute la moyenne et ne fournit pas de gradient exploitable ;
+  les autres exemples ne comptent plus.
+\end{itemize}
+Un modèle ne doit donc jamais prédire une probabilité exactement nulle pour une classe possible (en pratique on
+lisse les fréquences ; standard, hors TD).
+\end{resultat}
+\end{partie}
+
+% =================================================================
+\begin{partie}[\en{Comparing distributions (KL divergence)}]
+
+On note $P=(\frac12,\frac14,\frac14)$ la distribution des classes de notre boîte (Part 1), avec $H(P)=H(Y)=1{,}5$ bits.
+
+\question{(a)}{Code de l'an dernier, construit pour $Q_1=(\frac14,\frac12,\frac14)$ : Spam $=\texttt{10}$,
+Promo $=\texttt{0}$, Personal $=\texttt{11}$. Longueur moyenne sur notre boîte ; quelle quantité du cours ?}
+
+Les mots ont pour longueurs $\ell(\Sp)=2$, $\ell(\Pro)=1$, $\ell(\Pers)=2$. Les emails de notre boîte suivent $P$,
+donc
+\begin{align*}
+\bar\ell&=\sum_yP(y)\,\ell(y)\\
+&=\tfrac12\times2+\tfrac14\times1+\tfrac14\times2\\
+&=1+0{,}25+0{,}5\\
+&=1{,}75\text{ bits par email}.
+\end{align*}
+Or ces longueurs sont celles d'un code fait pour $Q_1$ : $\ell(y)=-\lb Q_1(y)$, puisque $-\lb\frac14=2$ et
+$-\lb\frac12=1$ (C7.18). Donc
+\[\bar\ell=-\sum_yP(y)\lb Q_1(y)=\CE(P,Q_1).\]
+
+\begin{resultat}
+Longueur moyenne $=1{,}75$ bits par email. C'est la \textbf{cross-entropy} $\CE(P,Q_1)$ : le nombre moyen de bits
+pour coder des résultats tirés selon $P$ avec un code optimisé pour $Q_1$ (C7.13).
+\end{resultat}
+
+\question{(b)}{Calculer $\KL{P}{Q_1}$, vérifier $\CE(P,Q_1)=H(P)+\KL{P}{Q_1}$, interpréter.}
+
+Définition (C7.16) :
+\begin{align*}
+\KL{P}{Q_1}&=\sum_yP(y)\lb\frac{P(y)}{Q_1(y)}\\
+&=\tfrac12\lb\frac{1/2}{1/4}+\tfrac14\lb\frac{1/4}{1/2}+\tfrac14\lb\frac{1/4}{1/4}\\
+&=\tfrac12\lb2+\tfrac14\lb\tfrac12+\tfrac14\lb1\\
+&=\tfrac12-\tfrac14+0\\
+&=0{,}25\text{ bit}.
+\end{align*}
+Vérification de la décomposition (C7.17) :
+\begin{align*}
+H(P)+\KL{P}{Q_1}&=1{,}5+0{,}25\\
+&=1{,}75\text{ bits}=\CE(P,Q_1).
+\end{align*}
+
+\begin{resultat}
+$\KL{P}{Q_1}=0{,}25$ bit, et $\CE(P,Q_1)=1{,}75=1{,}5+0{,}25=H(P)+\KL{P}{Q_1}$. Interprétation : utiliser le code de
+l'an dernier coûte en moyenne $0{,}25$ bit de plus par email que le code optimal de la Part 1 ($1{,}5$ bits) ; c'est
+le prix d'un code construit pour la mauvaise distribution.
+\end{resultat}
+
+\question{(c)}{Pendant l'entraînement, $P$ est fixée et $Q$ change : quel terme de $\CE=H+\mathrm{KL}$ est réduit ?}
+
+Dans $\CE(P,Q)=H(P)+\KL PQ$, le terme $H(P)$ ne dépend que des labels : c'est une constante, ici $1{,}5$ bits, sur
+laquelle le modèle n'a aucune prise. Seul $\KL PQ$ dépend de $Q$ (C7.17, conséquence (iii)).
+
+\begin{resultat}
+L'entraînement ne réduit que le terme $\KL PQ$. Minimiser la cross-entropy revient donc à minimiser la KL divergence
+entre les labels et le modèle ; la cross-entropy ne peut pas descendre sous $H(P)$, valeur atteinte quand $Q=P$
+($\mathrm{KL}=0$).
+\end{resultat}
+\end{partie}
+
+\end{document}

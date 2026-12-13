@@ -1,0 +1,409 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,babel}
+% Macros locales (notations de la Lecture 8)
+\newcommand{\vep}{\bm{\varepsilon}}
+\newcommand{\vsig}{\bm{\sigma}}
+\newcommand{\xb}{\bar{\vx}}
+\newcommand{\xh}{\hat{\vx}}
+\newcommand{\Vk}{\mV_{\!k}}
+\newcommand{\Xt}{\tilde{\mX}}
+\begin{document}
+\fiche{C8}{Modèles encodeur--décodeur : PCA, autoencoders, VAE}{Encoder--decoder models}
+
+\textit{Sources : Lecture 8, slides 2--54 (cours), 55--59 (Appendix A--B), 60--88 (Appendix C, t-SNE) ; numéros du fichier
+HTML, slide de titre $=1$. Les annexes sont « for further reading ». Pas de TD : entraînement dans la fiche \textbf{QCM8}.}
+
+\section*{1. Contexte : compress, reconstruct, generate}
+
+\begin{definition}[Encoder--decoder]\label{C8:encdec}
+Données \textbf{sans labels} $\vx^{(1)},\dots,\vx^{(N)}\in\R^D$ (apprentissage non supervisé). Un \textbf{encoder}
+$f:\mathcal X\to\mathcal Z$ envoie $\vx$ sur son \emph{code} $\vz=f(\vx)\in\R^k$, avec un \textbf{bottleneck} (goulot) $k\ll D$ ;
+un \textbf{decoder} $g:\mathcal Z\to\mathcal X$ renvoie la \emph{reconstruction} $\xh=g(f(\vx))$. On apprend $f$ et $g$
+ensemble en minimisant la \textbf{reconstruction error}
+$\min_{f,g}\sum_{i=1}^N\norm{\vx^{(i)}-g\bigl(f(\vx^{(i)})\bigr)}^2$.
+\end{definition}
+
+\begin{center}
+\begin{tikzpicture}[font=\small,>=Stealth,node distance=7mm,
+  box/.style={draw,rounded corners=2pt,minimum height=6mm,inner sep=3pt},
+  net/.style={box,fill=blue!8},lat/.style={box,fill=green!10}]
+  \node[box] (x) {data space : $\vx\in\R^D$};
+  \node[net,right=of x] (f) {encoder $f$};
+  \node[lat,right=of f] (z) {latent space : $\vz\in\R^k$, $k\ll D$};
+  \node[net,right=of z] (g) {decoder $g$};
+  \node[box,right=of g] (xh) {$\xh=g(f(\vx))$};
+  \draw[->] (x)--(f); \draw[->] (f)--(z); \draw[->] (z)--(g); \draw[->] (g)--(xh);
+\end{tikzpicture}
+\end{center}
+
+Trois tâches, une seule architecture : \textbf{compress} ($f$ seul : stockage, visualisation, features) ;
+\textbf{reconstruct} ($g\circ f$ : denoising, anomaly detection, une grande erreur signalant une entrée inhabituelle) ;
+\textbf{generate} ($g$ seul, \emph{si l'on sait où tirer $\vz$} : c'est ce qu'apporte le VAE).
+
+\begin{remarque}[pourquoi un decoder, pourquoi un bottleneck]\label{C8:bottleneck}
+Sans decoder, rien n'oblige $\vz$ à garder de l'information ; l'erreur de reconstruction mesure ce qui est perdu, et le
+bottleneck force à ne garder que les principaux \emph{factors of variation}.
+\textbf{Manifold hypothesis} : les données réelles de grande dimension sont proches d'une surface courbe de petite dimension.
+Exemple du cours : un chiffre tourné sur $360^\circ$, $360$ images de $30\times30$ pixels ; dimension ambiante $D=900$,
+dimension intrinsèque $1$ (l'angle $\theta$).
+\end{remarque}
+
+\begin{definition}[Latent variable, latent space]\label{C8:latent}
+Une \textbf{latent variable} (variable latente, cachée) $\vz$ explique les données mais \textbf{n'est pas dans le dataset}.
+Test : est-ce une colonne de la table de données ? Si non, elle est latente.
+Le \textbf{latent space} est l'ensemble des valeurs possibles de $\vz$.
+\emph{Generative story} : $\vz$ est choisi d'abord, puis $\vx$ est produit à partir de $\vz$ ; on n'observe que $\vx$.
+Deux sens : \textbf{generate} $\vz\to\vx$ (likelihood $p(\vx\mid\vz)$, decoder $g(\vz)$) et \textbf{infer} $\vx\to\vz$
+(posterior $p(\vz\mid\vx)$, encoder $f(\vx)$ : notre estimation de $\vz$ à partir de $\vx$).
+\end{definition}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Modèle & Latent variable & Latent space & Generate $\vz\to\vx$ & Infer $\vx\to\vz$\\
+\midrule
+GMM (C5) & component $z$ qui a produit $\vx$ & $\{1,\dots,K\}$ & $\vx\sim\Nc(\vmu_z,\mSigma_z)$ & responsibilities $p(z\mid\vx)$ (E-step)\\
+HMM (C6) & state $S_t$, change au cours du temps & $\{\text{L},\text{M},\text{H}\}$ à chaque $t$ & $S_t\to O_t$ avec $B$ & filtering $P(S_t\mid o_{1:t})$\\
+PCA, autoencoder & code $\vz$ & $\R^k$ & decoder $g(\vz)$ & encoder $f(\vx)$\\
+VAE & code $\vz$, aléatoire & $\R^k$, prior $\Nc(\vzero,\mI)$ & decoder $p_\theta(\vx\mid\vz)$ & encoder $q_\phi(\vz\mid\vx)$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{remarque}[hidden layer $\neq$ latent variable]\label{C8:hidden}
+Une hidden layer $\va=\sigma(\mW\vx)$ (voir C3) est un calcul intermédiaire, obtenu \emph{exactement} à partir de $\vx$ ; « hidden »
+veut seulement dire « ni entrée ni sortie ». Lien : dans un autoencoder, les valeurs de la hidden layer du bottleneck
+\emph{servent} de coordonnées latentes $\vz$.
+\end{remarque}
+
+\section*{2. PCA : le meilleur encoder--decoder linéaire}
+
+% Note sur la source : la slide 14 (roadmap) écrit f(x)=V_k^T x et g(z)=V_k z sans la moyenne (données supposées centrées) ;
+% on garde ici la forme complète de la slide 16, avec \bar x. Pas d'erreur relevée dans la Lecture 8.
+\begin{definition}[PCA comme encoder--decoder linéaire]\label{C8:pca-def}
+Soit $\xb=\frac1N\sum_n\vx_n$ la moyenne et $\Vk$ une matrice $D\times k$ à \textbf{colonnes orthonormées}.
+\[\text{encoder : }\ \vz=f(\vx)=\Vk^\T(\vx-\xb)\in\R^k\ \text{(project)},\qquad
+\text{decoder : }\ \xh=g(\vz)=\xb+\Vk\vz\ \text{(map back)}.\]
+$\xh$ est la projection orthogonale de $\vx$ sur le plan de dimension $k$ passant par $\xb$ et dirigé par les colonnes de $\Vk$.
+$\Vk$ n'est pas carrée : le decoder \textbf{n'est pas un inverse}, $\xh\neq\vx$ en général
+(standard : $\Vk^\T\Vk=\mI_k$ mais $\Vk\Vk^\T\neq\mI_D$ si $k<D$).
+\end{definition}
+
+\begin{theoreme}[maximum variance $=$ minimum reconstruction error]\label{C8:pca-thm}
+Soit $\mS=\dfrac1N\sum_{n=1}^N(\vx_n-\xb)(\vx_n-\xb)^\T$ la matrice de covariance empirique ($D\times D$, symétrique),
+d'eigenvalues $\lambda_1\ge\dots\ge\lambda_D\ge0$ et d'eigenvectors orthonormés $\vv_1,\dots,\vv_D$.
+\begin{enumerate}
+  \item La variance des projections $z_n=\vv^\T\vx_n$ sur une direction unitaire $\vv$ vaut $\vv^\T\mS\vv$.
+  \item Le problème $\displaystyle\max_{\vv}\ \vv^\T\mS\vv\ \text{ s.t. }\ \vv^\T\vv=1$ a pour condition de stationnarité
+  $\boxed{\mS\vv=\lambda\vv}$, et la variance capturée par un eigenvector est son eigenvalue : $\vv^\T\mS\vv=\lambda$.
+  La première \textbf{principal component} est donc $\vv_1$ ; les suivantes sont $\vv_2,\vv_3,\dots$ (orthogonales, $\mS$
+  étant symétrique).
+  \item Maximiser la variance projetée équivaut à minimiser l'erreur de reconstruction : le meilleur plan de dimension $k$
+  est celui de $\Vk=[\vv_1,\dots,\vv_k]$.
+\end{enumerate}
+\end{theoreme}
+\begin{idee}
+(2) Lagrangian (voir C4) : $\mathfrak L(\vv,\lambda)=\vv^\T\mS\vv+\lambda(1-\vv^\T\vv)$, d'où
+$\pd{\mathfrak L}{\vv}=2\mS\vv-2\lambda\vv=\vzero$. En un tel point $\vv^\T\mS\vv=\lambda\vv^\T\vv=\lambda$ : pour maximiser, on prend
+le plus grand $\lambda$.
+(3) Pythagore pour un point centré : $R^2=D^2+\epsilon^2$ (distance à la moyenne$^2$ $=$ projection$^2$ $+$ résidu$^2$). $R^2$ est
+fixé par les données, donc maximiser la variance $D^2$ $=$ minimiser l'erreur $\epsilon^2$.
+\end{idee}
+
+\begin{proposition}[combien de composantes garder]\label{C8:variance}
+Avec les $k$ premières composantes, la variance gardée est $\lambda_1+\dots+\lambda_k$ et la \textbf{variance perdue}
+$\lambda_{k+1}+\dots+\lambda_D$ (petite si les eigenvalues abandonnées sont petites).
+\begin{itemize}
+  \item \textbf{Explained variance} $=\dfrac{\lambda_1+\dots+\lambda_k}{\lambda_1+\dots+\lambda_D}$ ; on choisit $k$ pour garder
+  p.~ex.\ $90$--$95\,\%$, ou au « coude » (elbow) du scree plot.
+  \item \textbf{Erreur de reconstruction moyenne} $=$ variance perdue :
+  $\frac1N\sum_{n=1}^N\norm{\vx_n-\xh_n}^2=\lambda_{k+1}+\dots+\lambda_D$
+  (formule écrite pour la fiche : Pythagore du Thm~\ref{C8:pca-thm} sur les $k$ directions, slides 18 et 22).
+  \item En pratique (voir C2) : SVD de la matrice centrée $\Xt=\mU\mSigma\mV^\T$, donc
+  $\mS=\frac1N\Xt^\T\Xt=\mV\frac{\mSigma^2}{N}\mV^\T$ : les directions principales sont les right-singular vectors et
+  $\lambda_i=\sigma_i^2/N$.
+\end{itemize}
+\end{proposition}
+
+\begin{methode}[Méthode A -- PCA à la main comme encoder--decoder]
+\begin{enumerate}
+  \item \textbf{Centrer} : $\xb=\frac1N\sum_n\vx_n$, puis $\tilde\vx_n=\vx_n-\xb$.
+  \item \textbf{Covariance} : $\mS=\frac1N\sum_n\tilde\vx_n\tilde\vx_n^\T$ (facteur $\frac1N$ dans les slides).
+  \item \textbf{Eigen-decomposition} de $\mS$ : $\det(\mS-\lambda\mI)=0$ ; en $2\times2$,
+  $\lambda^2-\tr(\mS)\lambda+\det(\mS)=0$. Trier $\lambda_1\ge\lambda_2\ge\dots$, résoudre $(\mS-\lambda_i\mI)\vv=\vzero$,
+  \textbf{normaliser} $\norm{\vv_i}=1$. Contrôle : $\sum_i\lambda_i=\tr(\mS)$.
+  \item \textbf{Encoder} : $\vz=\Vk^\T(\vx-\xb)$ avec $\Vk=[\vv_1,\dots,\vv_k]$.
+  \textbf{Decoder} : $\xh=\xb+\Vk\vz$ (ne pas oublier de rajouter $\xb$).
+  \item \textbf{Qualité} : explained variance et erreur moyenne $=$ somme des eigenvalues abandonnées (Prop.~\ref{C8:variance}).
+\end{enumerate}
+\begin{exemple}[2D $\to$ 1D ; exemple rédigé pour la fiche, absent des slides]\label{C8:pca-ex}
+$N=4$ points : $\vx_1=(5,3)$, $\vx_2=(4,4)$, $\vx_3=(2,0)$, $\vx_4=(1,1)$ ; on garde $k=1$ composante.
+\begin{enumerate}
+  \item $\xb=\frac14(12,8)=(3,2)$ ; points centrés : $(2,1)$, $(1,2)$, $(-1,-2)$, $(-2,-1)$.
+  \item $\mS=\dfrac14\begin{pmatrix}4+1+1+4&2+2+2+2\\2+2+2+2&1+4+4+1\end{pmatrix}
+  =\begin{pmatrix}2{,}5&2\\2&2{,}5\end{pmatrix}$.
+  \item $\lambda^2-5\lambda+2{,}25=0$ : $\lambda_1=4{,}5$, $\lambda_2=0{,}5$ ;
+  $\vv_1=\frac1{\sqrt2}(1,1)$, $\vv_2=\frac1{\sqrt2}(1,-1)$.
+  \item Encoder : $z_n=\vv_1^\T(\vx_n-\xb)$, soit $z_1=z_2=\frac{3}{\sqrt2}\approx2{,}12$ et $z_3=z_4=-\frac3{\sqrt2}\approx-2{,}12$.
+  Decoder : $\xh_n=\xb+z_n\vv_1$, soit $\xh_1=\xh_2=(3,2)+(1{,}5\,;1{,}5)=(4{,}5\,;3{,}5)$ et $\xh_3=\xh_4=(1{,}5\,;0{,}5)$.
+  \item Erreur : $\vx_1-\xh_1=(0{,}5\,;-0{,}5)$, $\norm{\vx_1-\xh_1}^2=0{,}5$, de même pour les trois autres : erreur moyenne
+  $0{,}5=\lambda_2$. Explained variance : $\frac{4{,}5}{4{,}5+0{,}5}=90\,\%$.
+\end{enumerate}
+$\vx_1\neq\vx_2$ ont le même code, donc la même reconstruction : ce que le code ne garde pas est perdu.
+\end{exemple}
+\end{methode}
+
+\begin{remarque}[limite de PCA : le chiffre qui tourne, slides 23--25]\label{C8:pca-limite}
+Un decoder linéaire $g(\vz)=\xb+\Vk\vz$ ne produit que des points d'un plan \emph{plat} de dimension $k$. Les $360$ images
+tournées forment une boucle \emph{courbe} qui ne tient dans aucun plan 2D de $\R^{900}$ : avec $k=2$, PCA ne garde que
+$70\,\%$ de la variance ($90\,\%$ demande $k=7$) et le code est ambigu, $\vz(\theta)=\vz(\theta+180^\circ)$. Il faut un encoder
+et un decoder \textbf{non linéaires} : on remplace les matrices par des réseaux de neurones.
+\end{remarque}
+
+\section*{3. Autoencoders}
+
+\begin{definition}[Autoencoder]\label{C8:ae}
+Un autoencoder (AE) remplace les applications linéaires par des réseaux de neurones :
+encoder $\vz=f_\phi(\vx)\in\R^k$ ($k\ll D$, paramètres $\phi$), decoder $\xh=g_\theta(\vz)$ (paramètres $\theta$).
+On minimise la reconstruction error
+$\Lc(\phi,\theta)=\sum_{i=1}^N\norm{\vx^{(i)}-g_\theta\bigl(f_\phi(\vx^{(i)})\bigr)}^2$,
+sans labels (unsupervised), par back-propagation (voir C3).
+Un autoencoder \textbf{linéaire} avec cette loss apprend le même sous-espace que PCA.
+\end{definition}
+
+\begin{exemple}[chiffre qui tourne, slide 28]\label{C8:ae-ex}
+Mêmes images, même $k=2$, réseaux $900\to256\to2$ et $2\to256\to900$ : erreur quadratique par image $11{,}7$ (PCA) contre
+$0{,}8$ (AE). Chaque angle a son code, mais la boucle est repliée en une courbe irrégulière, avec des sauts.
+\end{exemple}
+
+\begin{remarque}[le défaut des autoencoders : on ne peut pas sampler]\label{C8:ae-defaut}
+Le latent space d'un AE n'a \textbf{aucune structure connue} (ni gaussien, ni continu, ni rempli uniformément) : les codes
+forment un nuage arbitraire, avec des trous, dont la disposition change d'un entraînement à l'autre. Un $\vz$ tiré au hasard
+tombe le plus souvent là où le decoder n'a jamais été entraîné : un AE ne fournit pas de $p(\vz)$.
+Or on veut sampler pour \textbf{générer} ($\vz\sim p(\vz)$, puis $\vx\sim p(\vx\mid\vz)$) et pour \textbf{interpoler} entre deux
+données ($\vz_t=(1-t)\vz_1+t\vz_2$, $t\in[0,1]$), ce qui demande un latent space lisse et continu.
+\end{remarque}
+
+\section*{4. Variational autoencoders (VAE)}
+
+\begin{definition}[VAE]\label{C8:vae}
+Un VAE est un autoencoder à deux réseaux, mais \textbf{probabiliste} :
+\begin{itemize}
+  \item l'\textbf{encoder} renvoie une \emph{distribution}, pas un point : l'approximate posterior
+  $q_\phi(\vz\mid\vx)=\Nc\bigl(\vmu_\phi(\vx),\diag(\vsig^2_\phi(\vx))\bigr)$,
+  avec deux têtes de sortie, un vecteur de moyennes $\vmu$ et un vecteur de variances $\vsig^2$ (covariance diagonale ; en
+  pratique le réseau sort $\log\vsig^2$, réel quelconque et numériquement stable) ;
+  \item le latent space suit un \textbf{prior} $p(\vz)=\Nc(\vzero,\mI)$ (une hypothèse), donc on peut y sampler ;
+  \item le \textbf{decoder} (generative network) renvoie les paramètres de $p_\theta(\vx\mid\vz)$ : Gaussienne
+  $\Nc(g_\theta(\vz),\sigma^2\mI)$ pour des pixels réels, Bernoulli pour des pixels binaires.
+\end{itemize}
+\textbf{Génération} après entraînement : le decoder seul. Tirer $\vz\sim\Nc(\vzero,\mI)$, renvoyer $g_\theta(\vz)$.\\
+« Approximate » : le vrai posterior $p(\vz\mid\vx)=p(\vx\mid\vz)p(\vz)/p(\vx)$ (Bayes, voir C5) est intractable, car
+$p(\vx)=\int p(\vx\mid\vz)p(\vz)\dd\vz$ n'a pas de forme close quand $p(\vx\mid\vz)$ est un réseau de neurones.
+\end{definition}
+
+\begin{center}
+\begin{tikzpicture}[font=\small,>=Stealth,node distance=6mm,
+  box/.style={draw,rounded corners=2pt,minimum height=7mm,inner sep=3pt},
+  net/.style={box,fill=blue!8},lat/.style={box,fill=green!10}]
+  \node[box] (x) {$\vx$};
+  \node[net,right=of x] (f) {encoder $\phi$};
+  \node[box,right=of f] (ms) {$\vmu,\ \log\vsig^2$};
+  \node[lat,right=of ms] (z) {$\vz=\vmu+\vsig\odot\vep$};
+  \node[net,right=of z] (g) {decoder $\theta$};
+  \node[box,right=of g] (xh) {$\xh=g_\theta(\vz)$};
+  \node[box,dashed,above=4mm of z] (e) {$\vep\sim\Nc(\vzero,\mI)$};
+  \draw[->] (x)--(f); \draw[->] (f)--(ms); \draw[->] (ms)--(z); \draw[->] (z)--(g); \draw[->] (g)--(xh);
+  \draw[->,dashed] (e)--(z);
+  \node[below=1mm of ms,font=\scriptsize] {$q_\phi(\vz\mid\vx)$};
+  \node[below=1mm of z,font=\scriptsize] {reparameterization};
+  \node[right=2mm of e,font=\scriptsize,align=left] {bruit : une entrée,\\aucun gradient n'y entre};
+\end{tikzpicture}
+\end{center}
+
+\begin{methode}[Méthode B -- Le reparameterization trick en trois lignes]
+\begin{enumerate}
+  \item \textbf{Le problème.} Pour nourrir le decoder il faut tirer $\vz\sim q_\phi(\vz\mid\vx)$. Un tirage aléatoire n'est pas une
+  fonction dérivable de $\vmu$ et $\vsig$ : on ne peut pas back-propager à travers une opération de sampling, donc le gradient
+  de la loss n'atteindrait pas l'encoder.
+  \item \textbf{Le trick.} Séparer l'aléa des paramètres appris :
+  \[\boxed{\vz=\vmu_\phi(\vx)+\vsig_\phi(\vx)\odot\vep,\qquad\vep\sim\Nc(\vzero,\mI)}\]
+  $\vmu,\vsig$ : sorties de l'encoder (apprises) ; $\vep$ : bruit indépendant de $\phi$ ; $\odot$ : produit terme à terme.
+  \item \textbf{Ce que ça change.} $\vz$ a la même loi $\Nc(\vmu,\diag(\vsig^2))$ (transformation affine d'une Gaussienne, voir C5),
+  mais c'est maintenant une fonction \textbf{déterministe et dérivable} de $\phi$ : la chain rule s'applique (voir C3). Le bruit
+  $\vep$ n'est qu'une entrée ; les gradients passent par $\vmu$ et $\vsig$ seulement
+  ($\pd{z_j}{\mu_j}=1$, $\pd{z_j}{\sigma_j}=\varepsilon_j$).
+\end{enumerate}
+\emph{Exemple (rédigé pour la fiche).} $\vmu=(0{,}3\,;-1{,}2)$, $\vsig=(0{,}5\,;0{,}2)$, tirage $\vep=(0{,}8\,;-1{,}5)$ :
+$\vz=(0{,}3+0{,}5\times0{,}8\,;\ -1{,}2+0{,}2\times(-1{,}5))=(0{,}7\,;-1{,}5)$.
+Si le réseau sort $\ell_j=\log\sigma_j^2$ : $\sigma_j=e^{\ell_j/2}$.
+\end{methode}
+
+\begin{theoreme}[loss d'un VAE]\label{C8:loss}
+Pour une entrée $\vx$ :
+\[\Lc_{\mathrm{VAE}}(\phi,\theta;\vx)=\underbrace{\E_{\vz\sim q_\phi(\vz\mid\vx)}\bigl[-\log p_\theta(\vx\mid\vz)\bigr]}_{\text{reconstruction loss}}
++\underbrace{\KL{q_\phi(\vz\mid\vx)}{p(\vz)}}_{\text{regularization loss}}.\]
+$-\Lc_{\mathrm{VAE}}$ est l'\textbf{Evidence Lower Bound (ELBO)} : $\log p_\theta(\vx)\ge-\Lc_{\mathrm{VAE}}$. Minimiser la loss $=$
+maximiser une borne inférieure de la log-likelihood (Prop.~\ref{C8:elbo}). Deux forces opposées : la \textbf{reconstruction}
+rend chaque code précis et informatif (le modèle reste un autoencoder qui fonctionne) ; la \textbf{KL} garde chaque
+$q_\phi(\vz\mid\vx)$ proche du même prior $\Nc(\vzero,\mI)$.
+\end{theoreme}
+
+\begin{proposition}[terme 1 : reconstruction loss]\label{C8:recon}
+C'est une negative log-likelihood (voir C5) ; sa forme dépend de la loi du decoder :
+\begin{itemize}
+  \item decoder gaussien $\Nc(g_\theta(\vz),\sigma^2\mI)$ :
+  $-\log p_\theta(\vx\mid\vz)=\dfrac{1}{2\sigma^2}\norm{\vx-g_\theta(\vz)}^2+\text{const}$ $\Rightarrow$ \textbf{MSE} ;
+  \item decoder de Bernoulli (données binaires) : $-\sum_d\bigl[x_d\log\hat x_d+(1-x_d)\log(1-\hat x_d)\bigr]$ $\Rightarrow$
+  \textbf{binary cross-entropy} (voir C7).
+\end{itemize}
+L'espérance est estimée avec \textbf{un seul} tirage de $\vz$ par entrée et par pas d'entraînement.
+\end{proposition}
+
+\begin{proposition}[terme 2 : KL en forme close]\label{C8:kl}
+Pour des Gaussiennes, avec $k$ dimensions latentes (pas de sampling nécessaire) :
+\[\boxed{\KL{\Nc(\vmu,\diag(\vsig^2))}{\Nc(\vzero,\mI)}=\frac12\sum_{j=1}^k\bigl(\mu_j^2+\sigma_j^2-\log\sigma_j^2-1\bigr)}
+\qquad(\log=\ln,\ \text{résultat en nats}).\]
+$\mu_j^2$ tire les codes vers l'origine ; $\sigma_j^2-\log\sigma_j^2-1\ge0$ est minimal (nul) en $\sigma_j^2=1$ et explose
+quand $\sigma_j^2\to0$ : il empêche les nuages de se réduire à des points. Donc $\mathrm{KL}\ge0$, avec égalité si et seulement
+si $\vmu=\vzero$ et $\vsig^2=\bm 1$ ($q=$ prior). L'encoder ne peut pas s'effondrer en une application déterministe (comme un AE) ;
+le latent space devient continu, compact, prêt pour le sampling.
+\end{proposition}
+
+\begin{methode}[Méthode C -- Calculer la KL entre $\Nc(\mu,\sigma^2)$ et $\Nc(0,1)$]
+\begin{enumerate}
+  \item Lire $\mu_j$ et la \textbf{variance} $\sigma_j^2$ (si on donne $\sigma_j$, l'élever au carré ; si on donne
+  $\ell_j=\log\sigma_j^2$, alors $\sigma_j^2=e^{\ell_j}$ et $-\log\sigma_j^2=-\ell_j$).
+  \item Pour chaque coordonnée, calculer $t_j=\mu_j^2+\sigma_j^2-\ln\sigma_j^2-1$ (logarithme \textbf{népérien}).
+  \item Sommer et multiplier par $\frac12$ : $\mathrm{KL}=\frac12\sum_jt_j$, en nats. Contrôle : le résultat est $\ge0$.
+\end{enumerate}
+\emph{Exemple de la slide 43} (1D) : $\mu=1$, $\sigma^2=0{,}25$, $\ln0{,}25\approx-1{,}386$ :
+$\mathrm{KL}=\tfrac12\bigl(1+0{,}25-\ln0{,}25-1\bigr)=\tfrac12\times1{,}636\approx0{,}82$~nats.\\
+\emph{Exemple 2D (rédigé pour la fiche)} : $\vmu=(0{,}5\,;-1)$, $\vsig^2=(1\,;0{,}5)$.
+$t_1=0{,}25+1-0-1=0{,}25$ ; $t_2=1+0{,}5-\ln0{,}5-1=0{,}5+0{,}693=1{,}193$ ;
+$\mathrm{KL}=\frac12(0{,}25+1{,}193)\approx0{,}72$ nats.
+\end{methode}
+
+\begin{remarque}[entraîner un VAE, slides 45--46]\label{C8:train}
+Pour chaque mini-batch : (1) encoder : $\vmu_\phi(\vx)$, $\log\vsig^2_\phi(\vx)$ ; (2) tirer $\vep$, poser
+$\vz=\vmu+\vsig\odot\vep$ ; (3) decoder : $\xh=g_\theta(\vz)$ ; (4) loss $=$ reconstruction (MSE ou BCE) $+$ KL (forme close) ;
+(5) back-propagation, mise à jour \emph{conjointe} de $\phi$ et $\theta$ (Adam, voir C4).
+Avec un poids $\beta$ devant la KL : $\beta$ petit, nuages minuscules et séparés (un autoencoder) ; $\beta=1$, nuages qui se
+recouvrent et remplissent le prior (le VAE) ; $\beta$ grand, chaque $q(z\mid x)$ devient le prior et $z$ ne porte plus
+d'information (\textbf{posterior collapse}).
+\end{remarque}
+
+\begin{remarque}[pourquoi le latent space d'un VAE est continu, slides 34 et 39]\label{C8:continu}
+AE : $\vz=\vmu(\vx)$ exactement, le decoder est entraîné sur des points isolés, rien ne le contraint entre eux (trous).
+VAE : $\vz$ tombe n'importe où autour de $\vmu(\vx)$ et la loss demande $\xh\approx\vx$ pour tous ces tirages : \textbf{un nuage
+entraîne un voisinage}. Le terme KL fait se recouvrir les nuages autour de l'origine : ils couvrent $\Nc(\vzero,\mI)$ sans trou,
+et tout $\vz$ tiré du prior se décode en une donnée plausible.
+\end{remarque}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Slide 53} & \textbf{PCA} & \textbf{Autoencoder} & \textbf{VAE}\\
+\midrule
+Encoder / decoder & linéaires & réseaux de neurones & réseaux de neurones\\
+Code d'une entrée & un point & un point & distribution $\Nc(\vmu,\diag(\vsig^2))$\\
+Loss & reconstruction ($=$ variance) & reconstruction & reconstruction $+$ KL\\
+Résolu par & eigen-decomposition & back-propagation & back-prop.\ $+$ reparameterization\\
+Données courbes & non & oui & oui\\
+Peut générer & non & non & oui\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{5. Annexes du cours : ELBO, pre-training, t-SNE}
+
+\begin{proposition}[d'où vient l'ELBO, Appendix A]\label{C8:elbo}
+Le VAE veut maximiser l'evidence $\log p(\vx)$, intractable. Inégalité de Jensen : pour $f$ \emph{concave} (comme $\log$),
+$\E[f(X)]\le f(\E[X])$. Avec $q(\vz)=q_\phi(\vz\mid\vx)$ quelconque :
+\[\log p(\vx)=\log\E_q\!\left[\frac{p(\vx,\vz)}{q(\vz)}\right]\ \ge\ \E_q\!\left[\log\frac{p(\vx\mid\vz)p(\vz)}{q(\vz)}\right]
+=\underbrace{\E_q[\log p(\vx\mid\vz)]-\KL{q(\vz)}{p(\vz)}}_{\text{ELBO}\ =\ -\Lc_{\mathrm{VAE}}}.\]
+Identité exacte (sans Jensen) : $\log p(\vx)=\text{ELBO}(\phi,\theta;\vx)+\KL{q_\phi(\vz\mid\vx)}{p_\theta(\vz\mid\vx)}$, d'écart
+$\ge0$ (voir C7). Maximiser l'ELBO augmente donc $\log p_\theta(\vx)$ (meilleur modèle génératif) et rapproche
+$q_\phi(\vz\mid\vx)$ du vrai posterior (meilleur encoder). Même idée que l'algorithme EM du GMM (voir C5), où le E-step rend
+l'écart exactement nul.
+\end{proposition}
+
+\begin{remarque}[pre-training, Appendix B]\label{C8:pretraining}
+Avec peu de labels : pre-training \emph{non supervisé} couche par couche avec des autoencoders (chaque couche apprend à
+reconstruire son entrée), puis fine-tuning supervisé ; aujourd'hui, self-supervised pre-training (masked autoencoders).
+\end{remarque}
+
+\begin{remarque}[t-SNE, Appendix C]\label{C8:tsne}
+t-SNE construit une carte 2D pour \textbf{visualiser}, mais \textbf{ce n'est pas un encoder--decoder} : il calcule des positions
+$\vy_i$ pour les points donnés seulement (pas de $f$ pour un nouveau point, pas de decoder $g$).
+Probabilités de voisinage gaussiennes $p_{ij}$ dans les données, de largeur réglée par la \textbf{perplexity} $2^{H(P_i)}$
+(nombre effectif de voisins ; voir C7) ; noyau de Student à queue lourde $q_{ij}\propto(1+\norm{\vy_i-\vy_j}^2)^{-1}$ dans la carte ;
+loss $C=\KL{P}{Q}$, minimisée par gradient descent sur les $\vy_i$.
+Par l'asymétrie de la KL, t-SNE garde la structure \emph{locale} : les axes ne veulent rien dire, les distances et les
+tailles de clusters ne sont pas préservées, seule la proximité est informative.
+\end{remarque}
+
+\section*{6. Questions de révision}
+
+\textit{Review Questions de la slide 54 ; pas de corrigé dans le cours, réponses rédigées pour la fiche d'après les slides.}
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Why is an encoder--decoder trained with a reconstruction loss? What would it learn without a bottleneck ($k=D$)?}\\
+  Sans labels, la seule cible est l'entrée elle-même, et sans decoder rien n'oblige $\vz$ à garder de l'information
+  (Déf.~\ref{C8:encdec}, Rem.~\ref{C8:bottleneck}). Avec $k=D$ le modèle peut recopier l'entrée (identité, erreur nulle) :
+  aucune compression, aucun factor of variation extrait.
+  \item \textbf{Why are “maximize the projected variance” and “minimize the reconstruction error” the same problem in PCA?}\\
+  Pythagore : pour chaque point centré, $R^2=D^2+\epsilon^2$, et $R^2$ ne dépend pas de la direction choisie ; augmenter la
+  variance projetée $D^2$ revient donc à diminuer l'erreur $\epsilon^2$ (Thm~\ref{C8:pca-thm}).
+  \item \textbf{Derive the PCA condition $\mS\vv=\lambda\vv$ from the Lagrangian. Why take the largest eigenvalue?}\\
+  $\mathfrak L(\vv,\lambda)=\vv^\T\mS\vv+\lambda(1-\vv^\T\vv)$, $\pd{\mathfrak L}{\vv}=2\mS\vv-2\lambda\vv=\vzero$. En un eigenvector
+  unitaire l'objectif vaut $\vv^\T\mS\vv=\lambda$ : la variance capturée est l'eigenvalue, on prend la plus grande
+  (Thm~\ref{C8:pca-thm}).
+  \item \textbf{Why can't a linear decoder reconstruct the rotating-digit images well with $k=2$, while an autoencoder can?}\\
+  Un decoder linéaire ne produit que les points d'un plan 2D plat ; les images forment une boucle courbe qui ne tient dans aucun
+  plan. Le decoder d'un AE est non linéaire, il peut suivre la courbe : erreur $0{,}8$ contre $11{,}7$
+  (Rem.~\ref{C8:pca-limite}, Ex.~\ref{C8:ae-ex}).
+  \item \textbf{Why can't we generate new data by sampling the latent space of a standard autoencoder?}\\
+  Son latent space n'a pas de structure connue : pas de $p(\vz)$, des codes placés n'importe où, avec des trous. Un $\vz$ tiré
+  au hasard tombe hors des codes vus à l'entraînement et se décode en n'importe quoi (Rem.~\ref{C8:ae-defaut}).
+  \item \textbf{What problem does the reparameterization trick solve?}\\
+  On ne peut pas back-propager à travers le tirage $\vz\sim q_\phi(\vz\mid\vx)$. Avec $\vz=\vmu+\vsig\odot\vep$,
+  $\vep\sim\Nc(\vzero,\mI)$, l'aléa devient une entrée et $\vz$ une fonction dérivable de $\phi$ : le gradient atteint l'encoder
+  par $\vmu$ et $\vsig$ (Méthode B).
+  \item \textbf{What are the two terms of the VAE loss, and what does each one do?}\\
+  Reconstruction $\E_{q_\phi}[-\log p_\theta(\vx\mid\vz)]$ (MSE ou BCE) : le decoder doit retrouver $\vx$ à partir du code, ce qui
+  rend les codes informatifs. Régularisation $\KL{q_\phi(\vz\mid\vx)}{\Nc(\vzero,\mI)}$ : tire chaque nuage vers le prior, ce qui rend
+  le latent space continu et samplable. Leur somme est $-$ELBO (Thm~\ref{C8:loss}, Prop.~\ref{C8:recon} et~\ref{C8:kl}).
+  \item \textbf{In a GMM, an HMM and a VAE, what is the latent variable, which values can it take, and how is it inferred from
+  $\vx$? Why is a hidden layer not a latent variable?}\\
+  GMM : la component $z\in\{1,\dots,K\}$, par les responsibilities $p(z\mid\vx)$. HMM : le state $S_t\in\{\text{L},\text{M},\text{H}\}$,
+  par filtering. VAE : le code $\vz\in\R^k$, par l'encoder $q_\phi(\vz\mid\vx)$ (tableau de la section 1). Une hidden layer est
+  calculée exactement à partir de $\vx$ : ce n'est pas une quantité inconnue à inférer (Rem.~\ref{C8:hidden}).
+\end{enumerate}
+
+\begin{piege}
+\begin{itemize}
+  \item \textbf{PCA.} L'encoder agit sur $\vx-\xb$, le decoder rajoute $\xb$. Covariance des slides en $\frac1N$ (pas
+  $\frac1{N-1}$), d'où $\lambda_i=\sigma_i^2/N$. Normaliser les $\vv_i$ (leur signe est arbitraire : $z$ change de signe, pas $\xh$).
+  \item \textbf{Explained variance} : rapport d'eigenvalues (ou de $\sigma_i^2$), pas de singular values $\sigma_i$.
+  \item \textbf{$\Vk$ n'est pas inversible} : $\xh\neq\vx$ dès que $k<D$, deux points différents peuvent avoir le même code.
+  \item \textbf{Générer avec un VAE} : on tire $\vz\sim\Nc(\vzero,\mI)$ et on \emph{décode} ; l'encoder ne sert plus.
+  \item \textbf{KL} : logarithme népérien ; la formule contient la variance $\sigma^2$, pas $\sigma$ ; le réseau sort
+  $\log\sigma^2$. Elle est nulle seulement pour $\mu=0$, $\sigma^2=1$, et \emph{grande} quand $\sigma^2\to0$.
+  \item \textbf{Reparameterization} : $\vep$ n'est pas appris ; le trick ne supprime pas le bruit, il le déplace en entrée.
+  \item \textbf{Signe} : loss $=-$ELBO, et l'ELBO est une borne \emph{inférieure} de $\log p_\theta(\vx)$.
+\end{itemize}
+\end{piege}
+
+\begin{liens}
+\begin{itemize}
+  \item \textbf{C2} : eigen-decomposition de $\mS$, SVD de la matrice centrée et lien SVD--PCA. \textbf{C4} : Lagrangian, Adam.
+  \item \textbf{C3} : back-propagation et chain rule, à travers $\vz=\vmu+\vsig\odot\vep$. \textbf{C6} : hidden state d'un HMM.
+  \item \textbf{C5} : Gaussiennes, negative log-likelihood, latent variable du GMM, algorithme EM.
+  \item \textbf{C7} : KL divergence ($\ge0$, asymétrique), binary cross-entropy, entropy et perplexity (t-SNE).
+\end{itemize}
+\end{liens}
+
+\end{document}

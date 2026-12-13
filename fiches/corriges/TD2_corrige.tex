@@ -1,0 +1,249 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+\usepackage{tikz}
+\usetikzlibrary{babel}
+
+% ---------- Macros locales au corrigé --------------------------
+\newtcolorbox{resultat}{enhanced,breakable,sharp corners,boxrule=0.5pt,colback=white,colframe=black,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newcommand{\question}[2]{\par\medskip\noindent\textbf{\ifx\relax#1\relax Question.\else Question~#1.\fi}~\textit{#2}\par\smallskip}
+\newcommand{\hA}{\hat{\mA}}
+\newcommand{\ve}{\bm{e}}
+\newcommand{\pmat}[1]{\begin{pmatrix}#1\end{pmatrix}}
+\newcommand{\vmat}[1]{\begin{vmatrix}#1\end{vmatrix}}
+% Le TD2 n'a pas d'exercices numérotés : un « Warm-up », puis un « Exercise » en six questions.
+\newcommand{\partie}[1]{\par\bigskip\noindent{\large\bfseries #1}\par\nopagebreak\smallskip}
+
+\begin{document}
+\fiche{TD2c}{Corrigé du TD2}{Matrix decomposition}
+
+\textit{À lire après avoir cherché. Les renvois « C2.11 » désignent l'énoncé n°11 de la fiche de cours C2 ; « méthode
+SVD » désigne l'encadré « SVD à la main d'une petite matrice » de cette fiche. Source : TD2 (Exercise Session 2).}
+
+% =================================================================
+\partie{Warm-up}
+
+On donne $\mA=\pmat{2&0\\0&1}$. Notons $\ve_1=\pmat{1\\0}$ et $\ve_2=\pmat{0\\1}$ les vecteurs de base.
+
+\question{1}{Without computation, identify invariant directions.}
+
+Une direction est invariante quand $\mA$ envoie un vecteur non nul $\vx$ sur un multiple de lui-même :
+\[\mA\vx=\lambda\vx,\]
+c'est-à-dire quand $\vx$ est un eigenvector de $\mA$ (C2.2).
+
+Les colonnes de $\mA$ sont les images des vecteurs de base :
+\[\mA\ve_1=\pmat{2\\0}=2\,\ve_1,\qquad\mA\ve_2=\pmat{0\\1}=1\,\ve_2.\]
+Donc $\ve_1$ et $\ve_2$ sont des eigenvectors, d'eigenvalues $2$ et $1$.
+
+Il n'y a pas d'autre direction invariante : si $x_1\neq0$ et $x_2\neq0$, le vecteur $\mA\vx=\pmat{2x_1\\x_2}$ n'est pas
+colinéaire à $\vx=\pmat{x_1\\x_2}$, puisque les deux coordonnées ne sont pas multipliées par le même facteur.
+
+\begin{resultat}
+Les directions invariantes sont l'axe des $x$ (eigenvalue $2$) et l'axe des $y$ (eigenvalue $1$).
+\end{resultat}
+
+\question{2}{Which direction is stretched most?}
+
+Le long d'une eigendirection, les longueurs sont multipliées par $\abs\lambda$ (C2.2). Ici $\abs{2}>\abs{1}$.
+
+Plus généralement, pour un vecteur de norme 1 :
+\[\norm{\mA\vx}^2=4x_1^2+x_2^2\le4\,(x_1^2+x_2^2)=4,\]
+avec égalité seulement pour $\vx=\pm\ve_1$. Aucune direction n'est donc étirée d'un facteur supérieur à $2$.
+
+\begin{resultat}
+La direction $x$ est la plus étirée, d'un facteur $2$. La direction $y$ n'est pas modifiée (facteur $1$).
+\end{resultat}
+
+\question{3}{Sketch the transformed unit square.}
+
+Le carré unité a pour sommets $(0,0)$, $(1,0)$, $(1,1)$, $(0,1)$. On applique $\vx\mapsto\mA\vx=\pmat{2x_1\\x_2}$ à chacun :
+\[(0,0)\mapsto(0,0),\qquad(1,0)\mapsto(2,0),\qquad(1,1)\mapsto(2,1),\qquad(0,1)\mapsto(0,1).\]
+Une application linéaire envoie un segment sur un segment : l'image du carré est le quadrilatère de sommets
+$(0,0)$, $(2,0)$, $(2,1)$, $(0,1)$.
+
+\begin{center}
+\begin{tikzpicture}[scale=1.25,>=stealth]
+  % carré de départ
+  \begin{scope}
+    \draw[->,gray] (-0.3,0)--(2.6,0) node[right,black]{\small$x$};
+    \draw[->,gray] (0,-0.3)--(0,1.6) node[above,black]{\small$y$};
+    \fill[blue!15] (0,0) rectangle (1,1);
+    \draw[thick,blue!60!black] (0,0) rectangle (1,1);
+    \draw[->,very thick,red!70!black] (0,0)--(1,0) node[midway,below]{\small$\ve_1$};
+    \draw[->,very thick,green!45!black] (0,0)--(0,1) node[midway,left]{\small$\ve_2$};
+    \node[below] at (2,0) {\small$2$};
+    \draw (2,0.04)--(2,-0.04);
+    \node at (1.2,-0.75) {\small carré unité, aire $1$};
+  \end{scope}
+  \draw[->,thick] (3.2,0.6)--(4.4,0.6) node[midway,above]{\small$\mA$};
+  % image
+  \begin{scope}[xshift=6.6cm]
+    \draw[->,gray] (-0.3,0)--(2.6,0) node[right,black]{\small$x$};
+    \draw[->,gray] (0,-0.3)--(0,1.6) node[above,black]{\small$y$};
+    \fill[blue!15] (0,0) rectangle (2,1);
+    \draw[thick,blue!60!black] (0,0) rectangle (2,1);
+    \draw[->,very thick,red!70!black] (0,0)--(2,0) node[midway,below]{\small$\mA\ve_1=2\,\ve_1$};
+    \draw[->,very thick,green!45!black] (0,0)--(0,1) node[midway,left]{\small$\mA\ve_2$};
+    \node at (1.2,-0.75) {\small rectangle $2\times1$, aire $2$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\begin{resultat}
+Le carré unité devient le rectangle $[0,2]\times[0,1]$ : étiré d'un facteur $2$ horizontalement, inchangé
+verticalement. Son aire est multipliée par $\abs{\det\mA}=2$ (C2.1).
+\end{resultat}
+
+% =================================================================
+\partie{Exercice}
+
+On donne $\mA=\pmat{3&2&2\\2&3&-2}\in\R^{2\times3}$ : $m=2$ lignes, $n=3$ colonnes. Les questions suivent la méthode SVD
+de la fiche C2.
+
+\question{1}{Compute the symmetric matrix $\mS=\mA^\T\mA$.}
+
+Par définition du produit matriciel, le coefficient $s_{ij}$ de $\mS=\mA^\T\mA$ est le produit scalaire des colonnes $i$
+et $j$ de $\mA$ :
+\[s_{ij}=\va_i^\T\va_j,\qquad\va_1=\pmat{3\\2},\quad\va_2=\pmat{2\\3},\quad\va_3=\pmat{2\\-2}.\]
+La matrice $\mS$ est de taille $3\times3$ et symétrique (C2.10) : il suffit de calculer six coefficients.
+\begin{align*}
+s_{11}&=3^2+2^2=13, & s_{12}&=3\times2+2\times3=12,\\
+s_{22}&=2^2+3^2=13, & s_{13}&=3\times2+2\times(-2)=2,\\
+s_{33}&=2^2+(-2)^2=8, & s_{23}&=2\times2+3\times(-2)=-2.
+\end{align*}
+
+\begin{resultat}
+$\mS=\mA^\T\mA=\pmat{13&12&2\\12&13&-2\\2&-2&8}$.
+\end{resultat}
+
+\question{2}{Compute the eigenvalues of $\mS$.}
+
+Les eigenvalues de $\mS$ sont les solutions de la characteristic equation (C2.3) :
+\[\det(\mS-\lambda\mI)=0.\]
+On calcule ce determinant avec les propriétés de C2.1 (les opérations sur les colonnes suivent les mêmes règles que
+celles sur les lignes, car $\det(\mS^\T)=\det(\mS)$).
+\begin{align*}
+\det(\mS-\lambda\mI)&=\vmat{13-\lambda&12&2\\12&13-\lambda&-2\\2&-2&8-\lambda}\\[2pt]
+&=\vmat{25-\lambda&25-\lambda&0\\12&13-\lambda&-2\\2&-2&8-\lambda}&&(L_1\leftarrow L_1+L_2)\\[2pt]
+&=(25-\lambda)\vmat{1&1&0\\12&13-\lambda&-2\\2&-2&8-\lambda}&&\text{(facteur commun de }L_1)\\[2pt]
+&=(25-\lambda)\vmat{1&0&0\\12&1-\lambda&-2\\2&-4&8-\lambda}&&(C_2\leftarrow C_2-C_1)\\[2pt]
+&=(25-\lambda)\bigl[(1-\lambda)(8-\lambda)-(-2)(-4)\bigr]&&\text{(développement selon }L_1)\\
+&=(25-\lambda)\bigl[\lambda^2-9\lambda+8-8\bigr]\\
+&=(25-\lambda)\,\lambda\,(\lambda-9).
+\end{align*}
+Le determinant s'annule pour $\lambda=25$, $\lambda=9$ et $\lambda=0$.
+
+Contrôle (C2.3) : $25+9+0=34=\tr(\mS)=13+13+8$. Les trois eigenvalues sont bien $\ge0$, comme pour toute matrice
+$\mA^\T\mA$ (C2.10).
+
+\begin{resultat}
+Les eigenvalues de $\mS$ sont $\lambda_1=25$, $\lambda_2=9$, $\lambda_3=0$.
+\end{resultat}
+
+\question{3}{For each eigenvalue, compute the eigenspace and give its dimension.}
+
+L'eigenspace de $\lambda$ est $E_\lambda=\ker(\mS-\lambda\mI)$ (C2.2) : on résout $(\mS-\lambda\mI)\vx=\vzero$ avec
+$\vx=(x,y,z)^\T$.
+
+\emph{Cas $\lambda=25$.} Le système $(\mS-25\,\mI)\vx=\vzero$ s'écrit
+\[\begin{cases}-12x+12y+2z=0&(L_1)\\\phantom{-}12x-12y-2z=0&(L_2)\\\phantom{-1}2x-2y-17z=0&(L_3)\end{cases}\]
+La ligne $L_2$ est l'opposée de $L_1$. La combinaison $L_1+6L_3$ donne $-100z=0$, donc $z=0$. Alors $L_1$ donne $y=x$.
+Les solutions sont les vecteurs $(x,x,0)^\T$.
+
+\emph{Cas $\lambda=9$.} Le système $(\mS-9\,\mI)\vx=\vzero$ s'écrit
+\[\begin{cases}\phantom{1}4x+12y+2z=0&(L_1)\\12x+4y-2z=0&(L_2)\\\phantom{1}2x-2y-z=0&(L_3)\end{cases}\]
+La ligne $L_3$ donne $z=2x-2y$. En reportant dans $L_1$ : $4x+12y+4x-4y=8x+8y=0$, donc $y=-x$, puis $z=4x$.
+On vérifie $L_2$ : $12x-4x-8x=0$. Les solutions sont les vecteurs $(x,-x,4x)^\T$.
+
+\emph{Cas $\lambda=0$.} Le système $\mS\vx=\vzero$ s'écrit
+\[\begin{cases}13x+12y+2z=0&(L_1)\\12x+13y-2z=0&(L_2)\\\phantom{1}2x-2y+8z=0&(L_3)\end{cases}\]
+La somme $L_1+L_2$ donne $25x+25y=0$, donc $y=-x$. Alors $L_3$ donne $4x+8z=0$, donc $z=-\frac x2$.
+On vérifie $L_1$ : $13x-12x-x=0$. Les solutions sont les vecteurs $(x,-x,-\frac x2)^\T$, multiples de $(2,-2,-1)^\T$.
+
+Chaque eigenspace est une droite (un seul paramètre libre), donc de dimension $1$.
+
+\begin{resultat}
+\[E_{25}=\spn\Bigl[\pmat{1\\1\\0}\Bigr],\qquad E_9=\spn\Bigl[\pmat{1\\-1\\4}\Bigr],\qquad E_0=\spn\Bigl[\pmat{2\\-2\\-1}\Bigr].\]
+Chacun est de dimension $1$ : $\dim E_{25}=\dim E_9=\dim E_0=1$.
+\end{resultat}
+
+\question{4}{Is $\mS$ diagonalizable? Give matrices $\mV$ and $\mD$ such that $\mS=\mV\mD\mV^\T$, with $\lambda_1\ge\lambda_2\ge\lambda_3$.}
+
+La matrice $\mS$ est symétrique. D'après le spectral theorem (C2.8), elle possède une base orthonormale
+d'eigenvectors : elle est donc diagonalisable, avec une matrice de passage orthogonale.
+
+On normalise les trois eigenvectors de la question 3 :
+\begin{align*}
+\norm{(1,1,0)^\T}&=\sqrt{1+1+0}=\sqrt2, &\vv_1&=\frac1{\sqrt2}\pmat{1\\1\\0},\\
+\norm{(1,-1,4)^\T}&=\sqrt{1+1+16}=\sqrt{18}=3\sqrt2, &\vv_2&=\frac1{3\sqrt2}\pmat{1\\-1\\4},\\
+\norm{(2,-2,-1)^\T}&=\sqrt{4+4+1}=3, &\vv_3&=\frac13\pmat{2\\-2\\-1}.
+\end{align*}
+Ils sont orthogonaux deux à deux, comme attendu pour des eigenvalues différentes (C2.8) :
+\[(1,1,0)\cdot(1,-1,4)=0,\qquad(1,1,0)\cdot(2,-2,-1)=0,\qquad(1,-1,4)\cdot(2,-2,-1)=2+2-4=0.\]
+La matrice $\mV=\pmat{\vv_1&\vv_2&\vv_3}$ est donc orthogonale ($\mV^{-1}=\mV^\T$), et l'eigendecomposition
+$\mS=\mV\mD\mV^{-1}$ (C2.6) devient $\mS=\mV\mD\mV^\T$.
+
+\begin{resultat}
+$\mS$ est diagonalisable (matrice symétrique), et $\mS=\mV\mD\mV^\T$ avec
+\[\mV=\pmat{\frac1{\sqrt2}&\frac1{3\sqrt2}&\frac23\\[3pt]\frac1{\sqrt2}&-\frac1{3\sqrt2}&-\frac23\\[3pt]0&\frac4{3\sqrt2}&-\frac13},
+\qquad\mD=\pmat{25&0&0\\0&9&0\\0&0&0}.\]
+\end{resultat}
+
+\question{5}{Deduce the SVD $\mA=\mU\mSigma\mV^\T$, using $\vu_i=\dfrac{\mA\vv_i}{\sqrt{\lambda_i}}$ for $1\le i\le r$.}
+
+\emph{Singular values.} Par C2.11, $\sigma_i=\sqrt{\lambda_i}$, où les $\lambda_i$ sont les eigenvalues de $\mA^\T\mA=\mS$ :
+\[\sigma_1=\sqrt{25}=5,\qquad\sigma_2=\sqrt9=3,\qquad(\sigma_3=\sqrt0=0).\]
+Deux singular values sont non nulles, donc $r=\rk(\mA)=2$ (C2.17).
+
+\emph{Matrice $\mSigma$.} Elle a la taille de $\mA$, soit $2\times3$, avec $\sigma_1,\sigma_2$ sur la diagonale :
+\[\mSigma=\pmat{5&0&0\\0&3&0}.\]
+
+\emph{Matrice $\mV$.} C'est celle de la question 4 : ses colonnes $\vv_1,\vv_2,\vv_3$ sont des eigenvectors orthonormaux
+de $\mA^\T\mA$.
+
+\emph{Matrice $\mU$.} Pour $i=1,2$, $\vu_i=\dfrac{\mA\vv_i}{\sigma_i}$ :
+\begin{align*}
+\mA\vv_1&=\frac1{\sqrt2}\pmat{3+2+0\\2+3+0}=\frac1{\sqrt2}\pmat{5\\5}, &\vu_1&=\frac{\mA\vv_1}5=\frac1{\sqrt2}\pmat{1\\1},\\
+\mA\vv_2&=\frac1{3\sqrt2}\pmat{3-2+8\\2-3-8}=\frac1{3\sqrt2}\pmat{9\\-9}, &\vu_2&=\frac{\mA\vv_2}3=\frac1{\sqrt2}\pmat{1\\-1}.
+\end{align*}
+Les vecteurs $\vu_1,\vu_2$ sont de norme 1 et orthogonaux. Comme $\mU$ est de taille $2\times2$, il n'y a rien à
+compléter : $\mU=\pmat{\vu_1&\vu_2}$.
+
+\emph{Vérification.} On calcule d'abord $\mU\mSigma$, puis on multiplie par $\mV^\T$ (dont les lignes sont les $\vv_i^\T$) :
+\[\mU\mSigma=\frac1{\sqrt2}\pmat{5&3&0\\5&-3&0},\qquad
+\mU\mSigma\mV^\T=\frac1{\sqrt2}\pmat{5\,\vv_1^\T+3\,\vv_2^\T\\[2pt]5\,\vv_1^\T-3\,\vv_2^\T}.\]
+Avec $5\,\vv_1^\T=\frac1{\sqrt2}(5,5,0)$ et $3\,\vv_2^\T=\frac1{\sqrt2}(1,-1,4)$ :
+\begin{align*}
+\text{ligne 1}&=\tfrac12\bigl[(5,5,0)+(1,-1,4)\bigr]=\tfrac12(6,4,4)=(3,2,2),\\
+\text{ligne 2}&=\tfrac12\bigl[(5,5,0)-(1,-1,4)\bigr]=\tfrac12(4,6,-4)=(2,3,-2).
+\end{align*}
+On retrouve bien $\mA$. Autre contrôle (C2.16, hors cours) : $\sigma_1^2+\sigma_2^2=34=9+4+4+4+9+4$, somme des carrés des
+coefficients de $\mA$.
+
+\begin{resultat}
+\[\mA=\mU\mSigma\mV^\T,\qquad\mU=\frac1{\sqrt2}\pmat{1&1\\1&-1},\qquad\mSigma=\pmat{5&0&0\\0&3&0},\qquad
+\mV=\pmat{\frac1{\sqrt2}&\frac1{3\sqrt2}&\frac23\\[3pt]\frac1{\sqrt2}&-\frac1{3\sqrt2}&-\frac23\\[3pt]0&\frac4{3\sqrt2}&-\frac13}.\]
+Singular values : $\sigma_1=5$, $\sigma_2=3$ ; $\rk(\mA)=2$.
+\end{resultat}
+
+\question{6}{Find the best rank-1 approximation of $\mA$.}
+
+D'après C2.20, la meilleure approximation de rang $\le k$ (en spectral norm) est la truncated SVD (C2.19). Pour $k=1$ :
+\[\hA_1=\sigma_1\,\vu_1\vv_1^\T.\]
+On calcule l'outer product (colonne $\times$ ligne) :
+\begin{align*}
+\hA_1&=5\cdot\frac1{\sqrt2}\pmat{1\\1}\cdot\frac1{\sqrt2}\pmat{1&1&0}\\
+&=\frac52\pmat{1&1&0\\1&1&0}.
+\end{align*}
+L'erreur est la partie négligée, $\mA-\hA_1=\sigma_2\,\vu_2\vv_2^\T$ :
+\[\mA-\hA_1=\pmat{3&2&2\\2&3&-2}-\pmat{\frac52&\frac52&0\\[2pt]\frac52&\frac52&0}=\pmat{\frac12&-\frac12&2\\[2pt]-\frac12&\frac12&-2},
+\qquad\norm{\mA-\hA_1}_2=\sigma_2=3\quad\text{(C2.20)}.\]
+
+Interprétation (C2.22) : $\hA_1$ garde le mode dominant, de singular value $5$ ; ses deux lignes sont égales, c'est une
+matrice de rang 1. Elle perd le second mode, de singular value $3$, et aucune matrice de rang 1 n'approche $\mA$ avec une
+erreur plus petite que $3$ en spectral norm.
+
+\begin{resultat}
+$\hA_1=\sigma_1\vu_1\vv_1^\T=\pmat{5/2&5/2&0\\5/2&5/2&0}$, avec une erreur $\norm{\mA-\hA_1}_2=\sigma_2=3$.
+\end{resultat}
+
+\end{document}

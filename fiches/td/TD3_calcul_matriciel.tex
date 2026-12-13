@@ -1,0 +1,164 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales à la fiche --------------------------
+\providecommand{\vf}{\bm{f}}
+\providecommand{\ve}{\bm{e}}
+\providecommand{\mH}{\bm{H}}
+\providecommand{\mY}{\bm{Y}}
+\providecommand{\mZ}{\bm{Z}}
+\newcommand{\Yh}{\widehat{\bm{Y}}}
+\newcommand{\grd}{\mathrm{d}}% préfixe des gradients du notebook : dZ2, dA2, ...
+
+\begin{document}
+\fiche{TD3}{Calcul matriciel et réseaux de neurones}{Matrix calculus and neural networks}
+
+\textit{À lire avant de chercher le TD. Renvois : « C3.5 » = fiche C3, énoncé n°5. Fiche associée : \textbf{C3}.
+Sources : TD3 (exercices 5.5 et 5.7 de} Mathematics for Machine Learning\textit{) et son lab \texttt{TD3\_SimpleNN\_Student.ipynb}.
+L'exercice 2 est le modèle de l'exercice « Jacobian d'une couche » des annales 2024 (ex.~4) et 2025 (ex.~3).}
+
+\begin{exo}[Dimensions et Jacobians de $\vx^\T\vy$ et de $\vx\vx^\T$]
+\outils Gradient d'une fonction scalaire = vecteur ligne (C3.2) ; Jacobian $m\times n$ (C3.4) ; $\pd{}{\vx}(\vx^\T\va)=\va^\T$ (C3.5) ;
+règle « forme de la sortie $\times$ forme de l'entrée » quand la sortie est une matrice (C3.9), sur le modèle de C3.10.
+
+\meth
+\begin{enumerate}
+  \item[a.] Lire l'espace de départ et d'arrivée. $f(\vx,\vy)=\vx^\T\vy$ est un scalaire ; $\vf(\vx)=\vx\vx^\T$ est une matrice $m\times m$,
+  donc sa dérivée par rapport à $\vx$ n'est plus une matrice.
+  \item[b.] Écrire la fonction en composantes ($f=\sum_ix_iy_i$ ; $f_{ij}=x_ix_j$), dériver par rapport à une coordonnée $x_k$, puis ranger.
+\end{enumerate}
+
+\indic Pour $\vx\vx^\T$ : product rule sur $x_ix_j$, avec $\pd{x_i}{x_k}=1$ si $i=k$ et $0$ sinon. Ranger le résultat par « tranches » :
+une matrice $m\times m$ par variable $x_k$. Écrire le cas $m=2$ pour vérifier.
+
+\rep a. $\pd f{\vx}\in\R^{1\times m}$ (de même $\pd f{\vy}\in\R^{1\times m}$) ; $\pd{(\vx\vx^\T)}{\vx}\in\R^{(m\times m)\times m}$, tenseur d'ordre 3.
+
+b. $\pd{}{\vx}(\vx^\T\vy)=\vy^\T$, \ $\pd{}{\vy}(\vx^\T\vy)=\vx^\T$ ; \ $\pd{(\vx\vx^\T)_{ij}}{x_k}=x_j$ si $k=i\ne j$, $x_i$ si $k=j\ne i$, $2x_i$ si $k=i=j$, $0$ sinon ;
+autrement dit $\pd{(\vx\vx^\T)}{x_k}=\ve_k\vx^\T+\vx\,\ve_k^\T$ ($\ve_k$ : $k$-ième vecteur de la base canonique).
+\end{exo}
+
+\begin{exo}[Chain rule : $\vf(\vz)=\sin(\vz)$, $\vz=\mA\vx+\vb$]
+\outils Méthode « Jacobian d'une couche par la chain rule » (encadré de la section 2 de C3) ; Jacobian d'une application affine et
+d'une fonction element-wise (C3.5) ; chain rule matricielle (C3.6).
+
+\meth Dérouler les cinq étapes de la méthode, ici sans matrice de sortie :
+dimensions ($\vx\in\R^D\mapsto\vz\in\R^E\mapsto\vf\in\R^E$) ; Jacobian de chaque étage ; produit dans l'ordre
+$\frac{\grd\vf}{\grd\vx}=\pd{\vf}{\vz}\,\pd{\vz}{\vx}$ ; contrôle des dimensions. L'énoncé demande la dimension de \emph{chaque} dérivée partielle :
+la donner pour $\pd{\vf}{\vz}$, $\pd{\vz}{\vx}$ et $\frac{\grd\vf}{\grd\vx}$.
+
+\indic $f_i=\sin(z_i)$ ne dépend que de $z_i$ : $\pd{\vf}{\vz}$ est une matrice \emph{diagonale} $E\times E$, pas un vecteur.
+
+\rep $\pd{\vf}{\vz}=\diag(\cos\vz)\in\R^{E\times E}$, \ $\pd{\vz}{\vx}=\mA\in\R^{E\times D}$, \
+$\dfrac{\grd\vf}{\grd\vx}=\diag\bigl(\cos(\mA\vx+\vb)\bigr)\,\mA\in\R^{E\times D}$, de coefficient $(i,j)$ : $\cos(z_i)\,A_{ij}$.
+
+\emph{Variantes d'examen} (mêmes étapes, une matrice de sortie en plus) : $\mA\sin(\mB\vx)$, $\mD\,\ReLU(\mC\vx)$. Les traiter avec la
+méthode de C3 avant de regarder le corrigé des annales.
+\end{exo}
+
+\section*{Lab : réseau de neurones simple (notebook \texttt{TD3\_SimpleNN})}
+
+À l'examen, pas de code : il faut savoir faire \textbf{à la main} ce que chaque fonction calcule (guide de révision).
+Le réseau du notebook a une couche cachée $\tanh$ et une sortie linéaire (régression).
+
+\noindent\begin{minipage}{\linewidth}
+\textbf{Conventions du notebook, différentes de celles des slides.}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+ & Slides et fiche C3 & Notebook\\\midrule
+Un échantillon & vecteur colonne $\vx\in\R^d$ & une \emph{ligne} de $\mX\in\R^{n\times d}$ ($n$ = taille du batch)\\
+Une couche & $\vz=\mA\vx+\vb$, $\mA\in\R^{h\times d}$ & $\mZ_1=\mX\mA_1+\vb_1$, $\mA_1\in\R^{d\times h}$ (la transposée), $\vb_1\in\R^{1\times h}$\\
+Gradient de la loss & vecteur ligne (Jacobian) & tableau de \emph{même forme que la variable} : \texttt{dA1} a la forme de $\mA_1$\\\bottomrule
+\end{tabularx}
+\end{center}
+\end{minipage}\par\smallskip
+Formes : $\mX\,(n,d)$ ; $\mA_1\,(d,h)$ ; $\vb_1\,(1,h)$ ; $\mZ_1,\mH\,(n,h)$ ; $\mA_2\,(h,m)$ ; $\vb_2\,(1,m)$ ; $\Yh,\mY\,(n,m)$.
+Le produit $\mX\mA_1$ a la forme $(n,d)(d,h)=(n,h)$ ; $\vb_1$, de forme $(1,h)$, est ajouté à chaque ligne (\emph{broadcasting}).
+
+\subsection*{Partie 1 : gradient d'un champ scalaire}
+\outils Gradient (C3.2) ; Hessian et point stationnaire sur la même fonction (C3.13).
+
+\meth $f(x,y)=x^2+xy+3y^2$ : dériver par rapport à $x$ à $y$ fixé, puis l'inverse. Le notebook écrit le gradient en colonne.
+
+\rep $\nabla f(x,y)=(2x+y,\ x+6y)$ ; au point $(1,-0{,}5)$ : $\nabla f=(1{,}5,\ -2)$.
+
+\indic Pour les trois questions : le gradient a une composante par variable ; il pointe dans la direction de \emph{steepest ascent}
+(perpendiculaire aux courbes de niveau) ; il s'annule en un point stationnaire.
+
+\subsection*{Parties 2 à 5 et 7 : ce que chaque fonction calcule}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule
+Fonction & Calcul\\\midrule
+\texttt{initialize\_parameters} & Crée $\mA_1\,(d,h)$ et $\mA_2\,(h,m)$ aléatoires (variance réduite selon la taille de la couche),
+$\vb_1\,(1,h)$ et $\vb_2\,(1,m)$.\\\addlinespace
+\texttt{forward} & $\mZ_1=\mX\mA_1+\vb_1$, \ $\mH=\tanh(\mZ_1)$, \ $\Yh=\mH\mA_2+\vb_2$. Garde $\mX$, $\mZ_1$, $\mH$ dans un \emph{cache} :
+le backward pass en a besoin.\\\addlinespace
+\texttt{mse\_loss} & $L=\frac1n\norm{\Yh-\mY}_F^2=\frac1n\sum_{i,k}(\hat y_{ik}-y_{ik})^2$ (somme des carrés, divisée par le nombre d'échantillons).\\\addlinespace
+\texttt{backward} & Chain rule de droite à gauche ($\odot$ : produit terme à terme, ou Hadamard product) :
+\par$\grd\mZ_2=\frac2n(\Yh-\mY)$ ; \ $\grd\mA_2=\mH^\T\grd\mZ_2$ ; \ $\grd\vb_2$ = somme des lignes de $\grd\mZ_2$ ;
+\par$\grd\mH=\grd\mZ_2\,\mA_2^\T$ ; \ $\grd\mZ_1=\grd\mH\odot(1-\tanh^2(\mZ_1))=\grd\mH\odot(1-\mH\odot\mH)$ ;
+\par$\grd\mA_1=\mX^\T\grd\mZ_1$ ; \ $\grd\vb_1$ = somme des lignes de $\grd\mZ_1$.\\\addlinespace
+\texttt{update\_parameters} & Un pas de gradient descent (voir C4) : $\mA_1\leftarrow\mA_1-\eta\,\grd\mA_1$, de même pour $\vb_1$, $\mA_2$, $\vb_2$
+($\eta$ = learning rate).\\\addlinespace
+\texttt{train\_network} & À chaque \emph{epoch} : mélanger les indices, découper en mini-batches ; pour chacun, forward, backward, update.
+La loss enregistrée est celle du dataset complet en fin d'epoch.\\\addlinespace
+Gradient checking & Compare une composante du gradient à la différence finie centrée $\frac{L(\theta+\varepsilon)-L(\theta-\varepsilon)}{2\varepsilon}$.\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Lien avec C3.} $\grd\mZ$, $\grd\mH$ sont les $\bm\delta$ de la méthode « back-propagation à la main » de C3, un échantillon par ligne.
+Les trois règles à retenir : traverser une activation = multiplier terme à terme par sa dérivée ; traverser une couche affine vers l'arrière
+= multiplier par $\mA^\T$ ; gradient d'un poids = (entrée de la couche)$^\T\times$(gradient de sa pre-activation).
+Contrôle systématique : chaque gradient a la forme de sa variable.
+
+\subsection*{À la main : une itération sur un petit réseau}
+Réseau $n=2$ échantillons, $d=2$, $h=2$, $m=1$, learning rate $\eta=0{,}1$ :
+\[\mX=\begin{bmatrix}1&2\\0&1\end{bmatrix},\quad\mY=\begin{bmatrix}2\\0\end{bmatrix},\quad
+\mA_1=\begin{bmatrix}1&-1\\0&0{,}5\end{bmatrix},\quad\vb_1=\begin{bmatrix}0&0{,}5\end{bmatrix},\quad
+\mA_2=\begin{bmatrix}2\\-1\end{bmatrix},\quad\vb_2=\begin{bmatrix}0\end{bmatrix}.\]
+Calculer : (1) le forward pass $\mZ_1$, $\mH$, $\Yh$ ; (2) la loss $L$ ; (3) le backward pass, dans l'ordre du tableau, en notant la forme de
+chaque gradient ; (4) les paramètres après un pas de gradient descent.
+
+\meth Écrire la formule avant les nombres. Ici $\frac2n=1$. Valeurs utiles : $\tanh(1)=0{,}7616$, $\tanh(0{,}5)=0{,}4621$, $\tanh(0)=0$ ;
+la dérivée se lit sur le forward pass, $1-\tanh^2(z)=1-h^2$.
+
+\rep (arrondie à $10^{-4}$)
+\[\mZ_1=\begin{bmatrix}1&0{,}5\\0&1\end{bmatrix},\quad\mH=\begin{bmatrix}0{,}7616&0{,}4621\\0&0{,}7616\end{bmatrix},\quad
+\Yh=\begin{bmatrix}1{,}0611\\-0{,}7616\end{bmatrix},\quad L=0{,}7308.\]
+\[\grd\mZ_2=\begin{bmatrix}-0{,}9389\\-0{,}7616\end{bmatrix},\quad\grd\mA_2=\begin{bmatrix}-0{,}7151\\-1{,}0139\end{bmatrix},\quad\grd\vb_2=\begin{bmatrix}-1{,}7005\end{bmatrix},\quad
+\grd\mH=\begin{bmatrix}-1{,}8779&0{,}9389\\-1{,}5232&0{,}7616\end{bmatrix},\]
+\[\grd\mZ_1=\begin{bmatrix}-0{,}7887&0{,}7384\\-1{,}5232&0{,}3199\end{bmatrix},\quad
+\grd\mA_1=\begin{bmatrix}-0{,}7887&0{,}7384\\-3{,}1005&1{,}7967\end{bmatrix},\quad\grd\vb_1=\begin{bmatrix}-2{,}3118&1{,}0583\end{bmatrix}.\]
+Après le pas : $\mA_1=\begin{bmatrix}1{,}0789&-1{,}0738\\0{,}3100&0{,}3203\end{bmatrix}$, $\vb_1=\begin{bmatrix}0{,}2312&0{,}3942\end{bmatrix}$,
+$\mA_2=\begin{bmatrix}2{,}0715\\-0{,}8986\end{bmatrix}$, $\vb_2=\begin{bmatrix}0{,}1701\end{bmatrix}$ ; la loss passe de $0{,}7308$ à $0{,}2243$.
+
+\subsection*{Questions d'interprétation du notebook (partie 6.1)}
+\indic
+\begin{enumerate}
+  \item Monotonie de la loss : chaque mise à jour utilise le gradient d'un \emph{mini-batch}, pas celui de la loss complète qui est tracée.
+  \item Graphe prédictions contre cibles : penser à ce que donnerait un modèle parfait.
+  \item Relation linéaire apprise avec des unités $\tanh$ : regarder $\tanh$ près de $0$, et le rôle de la couche de sortie, qui est linéaire.
+  \item Learning rate : la taille du pas $\eta\,\nabla L$. Trop grand, on dépasse le minimum ; trop petit, on n'avance presque pas.
+\end{enumerate}
+
+\section*{Synthèse : type de question $\to$ méthode}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}X@{}}\toprule
+Type de question & Méthode\\\midrule
+Dimension d'une dérivée & (forme de la sortie) $\times$ (forme de l'entrée) : scalaire par vecteur $\to1\times n$ ; vecteur par vecteur
+$\to m\times n$ ; sortie ou entrée matricielle $\to$ tenseur (C3.2, C3.4, C3.9).\\\addlinespace
+Jacobian d'une fonction donnée par une formule & Écrire la composante $f_i$ (ou $f_{ij}$), dériver par rapport à $x_k$, ranger
+(ligne = sortie, colonne = entrée). Vérifier sur le cas $m=2$.\\\addlinespace
+Jacobian d'une couche $\mA\,\varphi(\mB\vx+\vb)$ & Méthode de C3 : variables intermédiaires, Jacobian de chaque étage, produit
+$\mA\,\diag(\varphi'(\mB\vx+\vb))\,\mB$, contrôle des dimensions.\\\addlinespace
+Dérivée d'une activation element-wise & Matrice diagonale $\diag(\varphi'(\vz))$, évaluée en la pre-activation (C3.5, C3.15).\\\addlinespace
+Gradient d'une loss quadratique & Chain rule avec $\pd{}{\ve}\norm{\ve}^2=2\ve^\T$ (C3.7).\\\addlinespace
+Forward pass à la main & Couche par couche : affine, puis activation ; garder $\mZ$ et $\mH$.\\\addlinespace
+Backward pass à la main & Partir de $\grd\mZ_2=\frac2n(\Yh-\mY)$ et remonter ; $\odot$ dérivée de l'activation ; $\mA^\T$ pour reculer d'une
+couche ; (entrée)$^\T\times\grd\mZ$ pour un poids (méthode « back-propagation » de C3, C3.21).\\\addlinespace
+Vérifier un gradient & Même forme que la variable ; loss qui diminue après un petit pas ; différence finie centrée.\\\addlinespace
+Question de cours sur les réseaux & Activations et bornes des dérivées (C3.15), non-linéarité (C3.16), vanishing gradients (C3.18),
+pourquoi backward (C3.22).\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}

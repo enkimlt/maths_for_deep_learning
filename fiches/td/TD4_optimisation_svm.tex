@@ -1,0 +1,246 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales -------------------------------------
+\providecommand{\Lag}{\mathfrak{L}}          % Lagrangian (noté \mathcal{L} dans les slides)
+\providecommand{\valpha}{\bm{\alpha}}
+\providecommand{\vc}{\bm{c}}
+\providecommand{\vh}{\bm{h}}
+\providecommand{\vq}{\bm{q}}
+\providecommand{\mG}{\bm{G}}
+\providecommand{\mK}{\bm{K}}
+\providecommand{\mQ}{\bm{Q}}
+\providecommand{\sign}{\operatorname{sign}}
+% Petit calcul à la main associé au lab (numéroté L1, L2, ...)
+\newcounter{labcalc}
+\newenvironment{labcalc}[1][]{\refstepcounter{labcalc}\par\medskip
+  \noindent{\large\bfseries Calcul L\thelabcalc}\ifx\relax#1\relax\else~{\large\bfseries -- #1}\fi\par\nopagebreak\smallskip}{\par}
+
+\begin{document}
+\fiche{TD4}{Optimisation et SVM}{Optimization and support vector machine}
+
+\textit{À lire avant de chercher le TD. Renvois : « C4.14 » = fiche C4, énoncé n°14. Fiche associée : \textbf{C4} (et C3 pour les
+gradients). Sources : TD4 (Exercise Session 4), slide 40 de la lecture 4, notebook du lab SVM.}
+
+\smallskip
+Le sujet d'examen reprend l'exercice 1 presque tel quel (annales 2024 et 2025) : c'est la priorité. Du lab, l'examen ne demande pas
+le code, mais les calculs que font les fonctions, à la main, sur un petit exemple : ce sont les calculs L1 à L7 ci-dessous.
+
+% =================================================================
+\begin{exo}[Dual de $\min\frac12\vw^\T\vw$ s.c. $\vw^\T\vx\ge1$]
+\outils Lagrangian, dual function, problème dual (C4.14) ; l'encadré « Du problème primal au dual à la main » de la fiche C4 et ses deux
+exemples (C4.17 : contrainte active ; C4.18 : contrainte inactive) ; weak et strong duality (C4.15) ; conditions KKT (C4.16) ;
+gradient de $\frac12\vw^\T\vw$ (voir C3).
+
+\meth Ici la variable est $\vw\in\R^D$ ; $\vx$ est un vecteur \emph{donné} (une observation). Dérouler les étapes 0 à 5 de l'encadré :
+contrainte en « $\le0$ », Lagrangian avec $\lambda\ge0$, $\nabla_{\vw}\Lag=\vzero$ pour exprimer $\vw$ en fonction de $\lambda$, report
+dans $\Lag$ pour obtenir $\Dc(\lambda)$, maximisation sur $\lambda\ge0$, puis retour à $\vw^\star$ et vérifications.
+
+\indic La contrainte s'écrit $1-\vw^\T\vx\le0$. L'annulation du gradient donne $\vw$ colinéaire à $\vx$. La dual function est un polynôme
+de degré 2 en $\lambda$, concave. On suppose $\vx\ne\vzero$ (sinon aucun $\vw$ n'est admissible).
+
+\rep $\Dc(\lambda)=\lambda-\frac12\lambda^2\norm{\vx}^2$ ; problème dual : $\max_{\lambda\ge0}\ \lambda-\frac12\lambda^2\,\vx^\T\vx$ ;
+$\lambda^\star=\dfrac1{\norm{\vx}^2}>0$ (contrainte active), $\vw^\star=\dfrac{\vx}{\norm{\vx}^2}$,
+$p^\star=d^\star=\dfrac1{2\norm{\vx}^2}$. Pour s'entraîner avec des nombres, $\vx=(1,2)^\T$ : $\lambda^\star=0{,}2$,
+$\vw^\star=(0{,}2\,;\,0{,}4)^\T$, valeur $0{,}1$.
+
+\smallskip
+\emph{Variantes d'examen.} Même méthode avec $\norm{\vw}_2^2$ (sans le $\frac12$ : le gradient change) ou avec une contrainte
+$\va^\T\vw\ge b$. Toujours se demander si la contrainte est active : si le minimum sans contrainte est admissible, $\lambda^\star=0$ (C4.18).
+\end{exo}
+
+% =================================================================
+\begin{exo}[LP et QP de la slide 40 avec CVXOPT]
+\outils Quadratic program standard et linear program (C4.20) ; QP de la slide 40 (C4.21) ; convexité si $\mQ\succeq0$ (C4.11) ;
+KKT (C4.16). \emph{Hors slides} (documentation CVXOPT, citée par l'énoncé) : les formes attendues par le solveur,
+\begin{align*}
+\texttt{solvers.lp(c, G, h)}&:\quad\min_{\vx}\ \vc^\T\vx&&\text{s.c.}\quad\mG\vx\le\vh,\\
+\texttt{solvers.qp(P, q, G, h)}&:\quad\min_{\vx}\ \tfrac12\vx^\T\mP\vx+\vq^\T\vx&&\text{s.c.}\quad\mG\vx\le\vh
+\end{align*}
+(contraintes d'égalité $\mA\vx=\vb$ en arguments optionnels). Correspondance avec C4.20 : $\mP=\mQ$, $\vq=\vc$, $\mG=\mA$, $\vh=\vb$.
+
+% À VÉRIFIER : la slide 40 ne contient que le QP ; le LP n'apparaît dans aucune slide de la lecture 4. Le LP retenu est celui de
+% l'exemple 7.5 du livre Mathematics for Machine Learning (énoncé contrôlé sur le PDF public du livre) ; rien dans les documents du
+% cours ne confirme que c'est le LP visé par le TD.
+% À VÉRIFIER : la figure de la slide 40 correspond au signe opposé devant [5 3]^T x.
+\begin{alerte}
+L'énoncé demande « the linear and quadratic programming problems in Slide 40 », mais la slide 40 ne contient que le QP : aucun
+LP ne figure dans les slides de la lecture 4. On prend le LP de l'exemple 7.5 du livre \emph{Mathematics for Machine Learning}
+(hors cours ; le TD suit ce livre : son exercice 1 en est l'exercice 7.8, et le QP de la slide 40 l'exemple 7.6) :
+\[\min_{\vx\in\R^2}\ -\begin{pmatrix}5\\3\end{pmatrix}^{\!\T}\vx\quad\text{s.c.}\quad
+\begin{pmatrix}2&2\\2&-4\\-2&1\\0&-1\\0&1\end{pmatrix}\vx\le\begin{pmatrix}33\\8\\5\\-1\\8\end{pmatrix}.\]
+Si l'enseignant donne un autre LP, la méthode ci-dessous s'applique telle quelle. Pour le QP, la figure de la slide 40 correspond au
+signe opposé devant $\binom53^{\!\T}\vx$ (voir C4.21) : on suit la formule écrite.
+\end{alerte}
+
+\meth Mettre le problème sous la forme du solveur, dans cet ordre :
+\begin{enumerate}
+  \item un problème de \emph{minimisation} (maximiser $f$, c'est minimiser $-f$) ;
+  \item toutes les inégalités en « $\le$ », une ligne de $\mG$ et un coefficient de $\vh$ par inégalité : $\va^\T\vx\ge\beta$ devient
+  $-\va^\T\vx\le-\beta$ ; une boîte $-1\le x_i\le1$ donne deux lignes, $x_i\le1$ et $-x_i\le1$ ;
+  \item lire $\vc$ (LP) ou $\mP$ et $\vq$ (QP) ; le $\frac12$ fait partie de la forme du solveur : $\mP$ est la matrice telle que
+  l'objectif s'écrit $\frac12\vx^\T\mP\vx$, symétrique ;
+  \item en Python, \texttt{cvxopt.matrix} prend des nombres flottants et se remplit \emph{colonne par colonne}.
+\end{enumerate}
+
+\indic À la main. LP : la région admissible est un polygone, et le minimum d'un objectif linéaire est atteint en un sommet ; calculer
+les sommets (intersections de deux contraintes qui vérifient les autres) et comparer $\vc^\T\vx$. QP : calculer le minimum sans
+contrainte $-\mP^{-1}\vq$ ; s'il sort de la boîte, l'optimum est sur le bord : fixer la coordonnée bloquée et minimiser en l'autre.
+
+\rep LP : $\vc=\begin{pmatrix}-5\\-3\end{pmatrix}$, $\mG$ et $\vh$ comme dans l'encadré ;
+$\vx^\star=\bigl(\frac{37}3,\frac{25}6\bigr)^\T\approx(12{,}33\,;\,4{,}17)^\T$, valeur $-\frac{445}6\approx-74{,}17$.\\
+QP : $\mP=\begin{pmatrix}2&1\\1&4\end{pmatrix}$, $\vq=\begin{pmatrix}5\\3\end{pmatrix}$,
+$\mG=\begin{pmatrix}1&0\\-1&0\\0&1\\0&-1\end{pmatrix}$, $\vh=\begin{pmatrix}1\\1\\1\\1\end{pmatrix}$ ;
+$\vx^\star=\bigl(-1,-\frac12\bigr)^\T$, valeur $-\frac92$.
+\end{exo}
+
+% =================================================================
+\section*{Lab SVM : ce que calcule chaque fonction}
+
+Le notebook fourni est la version à compléter (les fonctions contiennent des \texttt{TODO}) : la colonne de droite dit ce que chaque
+fonction doit calculer d'après les consignes du notebook. Il s'intitule « Lab 6 » et renvoie à « Lecture 6 » : il s'agit bien du lab
+de la lecture 4. Notations du lab : learning rate $\eta$ (le $\gamma$ des slides), score $f_i=\vw^\T\vx_i+b$, signed margin $m_i=y_if_i$.
+
+\smallskip
+\renewcommand{\arraystretch}{1.25}
+\newcommand{\labtab}{\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\ttfamily\small}p{0.27\linewidth}X>{\centering\arraybackslash}p{0.08\linewidth}@{}}}
+\labtab
+\toprule
+\normalfont\normalsize Fonction & Ce qu'elle calcule & Calcul\\\midrule
+quadratic\_gradient & $f'(w)=w-3$ pour $f(w)=\frac12(w-3)^2$ (C4.3). & L1\\
+gradient\_descent\_1d & Répète $w\leftarrow w-\eta f'(w)$ et renvoie l'historique $(w_0,\dots,w_n)$ (C4.2). & L1\\
+hinge\_loss\_from\_margin & $\max(0,1-m)$, terme à terme (C4.25). & L2\\
+svm\_objective & $J(\vw,b)=\frac12\norm{\vw}^2+\frac CN\sum_{i=1}^N\max(0,1-y_if_i)$ : scores $\mX\vw+b$, marges $y_if_i$, puis hinge loss
+\emph{moyenne}. & L3\\
+sample\_subgradient & Subgradient $(\partial_{\vw}J_i,\partial_bJ_i)$ de $J_i=\frac12\norm{\vw}^2+C\max(0,1-y_if_i)$ : $(\vw,0)$ si
+$y_if_i\ge1$, $(\vw-Cy_i\vx_i,\,-Cy_i)$ sinon (C4.25). & L4\\
+fit\_svm\_sgd & Part de $\vw=\vzero$, $b=0$. À chaque epoch : mélange les observations, $\eta_t=\eta_0/(1+\text{decay}\cdot t)$, puis pour
+chaque $i$ : $\vw\leftarrow\vw-\eta_t\,\partial_{\vw}J_i$, $b\leftarrow b-\eta_t\,\partial_bJ_i$ ; note $J$ en fin d'epoch. & L4\\
+\end{tabularx}
+
+\labtab
+predict\_linear, classification\_accuracy & $\hat y=+1$ si $\vw^\T\vx+b\ge0$, $-1$ sinon ; proportion de $\hat y_i=y_i$ (C4.22). & L3, L5\\
+plot\_linear\_svm & Trace $\vw^\T\vx+b=0$ et les marges $\vw^\T\vx+b=\pm1$, distantes de $2/\norm{\vw}$ ; entoure les support vectors ($\alpha_i>10^{-6}$). & L5\\
+build\_svm\_dual\_qp & Matrices du dual (C4.26) mis en minimisation : $\mK=\mX\mX^\T$, $P_{ij}=y_iy_jK_{ij}$, $\vq=-\1$,
+$\mA=\vy^\T$, $b_0=0$. & L6\\
+solve\_svm\_dual & Résout $\min_{\valpha}\frac12\valpha^\T\mP\valpha+\vq^\T\valpha$ s.c. $\vy^\T\valpha=0$, $0\le\alpha_i\le C$ (solveur QP). & L6\\
+recover\_primal\_parameters & $\vw=\sum_i\alpha_iy_i\vx_i$ ; $b$ = moyenne des $y_i-\vw^\T\vx_i$ sur les support vectors libres ($0<\alpha_i<C$). & L6\\
+rbf\_kernel & Matrice de Gram $K_{ij}=\exp(-\gamma\norm{\vx_i-\vx_j}^2)$ (C4.29). & L7\\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\textbf{À savoir dire sans calcul} (questions du notebook).
+\begin{itemize}
+  \item Maximiser $2/\norm{\vw}$ revient à minimiser $\norm{\vw}$, donc $\frac12\norm{\vw}^2$ (même minimiseur, objectif différentiable et convexe) (C4.23).
+  \item Le hard margin n'a aucune solution admissible si les classes se chevauchent : d'où le slack (C4.24).
+  \item Quand $C$ diminue : $\norm{\vw}$ diminue, la marge $2/\norm{\vw}$ augmente, les violations et les support vectors sont plus nombreux.
+  \item Dimensions, pour $\mX\in\R^{N\times d}$ : $\mK$ et $\mP$ sont $N\times N$, $\vq\in\R^N$, $\mA$ est $1\times N$, $\valpha\in\R^N$.
+  \item Sous SGD, l'objectif ne décroît pas forcément à chaque pas (gradient bruité). Un point avec $y_if_i\le1$ n'est pas forcément mal
+  classé : il l'est seulement si $y_if_i<0$.
+  \item SGD sur le primal : $d+1$ variables, solution approchée, sensible au learning rate, passe à l'échelle en $N$. QP sur le dual :
+  $N$ variables, solution précise, donne les support vectors et permet les kernels, mais matrice $N\times N$.
+  \item Le lab utilise la hinge loss \emph{moyenne} ($\frac CN\sum$), les slides la \emph{somme} ($C\sum$) : l'échelle de $C$ change.
+\end{itemize}
+
+\section*{Lab SVM : les mêmes calculs à la main}
+
+\begin{labcalc}[gradient descent en dimension 1]
+$f(w)=\frac12(w-3)^2$, $w_0=-4$ (valeurs du notebook). Calculer $w_1$, $w_2$, $w_3$ pour $\eta=0{,}5$, puis décrire le comportement
+pour $\eta\in\{0{,}05\,;\,0{,}5\,;\,1{,}1\,;\,2{,}1\}$.
+
+\outils Gradient descent (C4.2) ; exemple C4.3.
+
+\meth $w_{t+1}=w_t-\eta(w_t-3)$ ; l'erreur $e_t=w_t-3$ vérifie $e_{t+1}=(1-\eta)e_t$ : tout se lit sur le facteur $1-\eta$.
+
+\rep $\eta=0{,}5$ : $w_1=-0{,}5$, $w_2=1{,}25$, $w_3=2{,}125$. Facteurs $0{,}95$ (lent), $0{,}5$ (rapide), $-0{,}1$ (oscille, converge),
+$-1{,}1$ (oscille, diverge : $w_1=10{,}7$, $w_2=-5{,}47$).
+\end{labcalc}
+
+\begin{labcalc}[hinge loss]
+Calculer $\max(0,1-m)$ pour $m\in\{2\,;\,1\,;\,0{,}4\,;\,0\,;\,-0{,}5\}$ et interpréter (tableau du notebook).
+
+\outils Hinge loss (C4.25).
+
+\rep $0$ ; $0$ ; $0{,}6$ ; $1$ ; $1{,}5$. Respectivement : hors marge ; sur la marge ; bien classé mais dans la marge ; sur la frontière
+de décision ; mal classé.
+\end{labcalc}
+
+\begin{labcalc}[objectif du SVM sur trois points]
+$\vw=(1,-1)^\T$, $b=0{,}5$, $C=2$ ; $\vx_1=(2,0)^\T$, $y_1=+1$ ; $\vx_2=(0,1)^\T$, $y_2=-1$ ; $\vx_3=(0,2)^\T$, $y_3=+1$.
+Calculer les scores, les marges, les hinge losses, l'objectif $J$ du lab et l'accuracy.
+
+\outils C4.22 (score, signed margin), C4.25 (hinge loss).
+
+\meth Dans l'ordre : $f_i=\vw^\T\vx_i+b$, $m_i=y_if_i$, $\max(0,1-m_i)$, puis $J=\frac12\norm{\vw}^2+\frac CN\sum_i\max(0,1-m_i)$.
+
+\rep Scores $2{,}5$ ; $-0{,}5$ ; $-1{,}5$. Marges $2{,}5$ ; $0{,}5$ ; $-1{,}5$. Hinge $0$ ; $0{,}5$ ; $2{,}5$. $J=1+\frac23\times3=3$.
+Accuracy $\frac23$ ($\vx_3$ est mal classé ; $\vx_2$ est bien classé mais dans la marge).
+\end{labcalc}
+
+\begin{labcalc}[une étape de SGD (subgradient de la hinge loss)]
+Mêmes données, $\eta=0{,}1$. Faire une étape de \texttt{fit\_svm\_sgd} sur l'observation 2, puis (en repartant du même $(\vw,b)$) sur
+l'observation 1.
+
+\outils Subgradient (C4.25).
+
+\meth Calculer d'abord la marge $y_i(\vw^\T\vx_i+b)$ pour choisir le cas, puis $\vw\leftarrow\vw-\eta\,\partial_{\vw}J_i$, $b\leftarrow b-\eta\,\partial_bJ_i$.
+
+\rep Observation 2 (marge $0{,}5<1$) : $\partial_{\vw}J_2=(1,1)^\T$, $\partial_bJ_2=2$ ; $\vw\leftarrow(0{,}9\,;\,-1{,}1)^\T$, $b\leftarrow0{,}3$
+(sa marge passe de $0{,}5$ à $0{,}8$). Observation 1 (marge $2{,}5\ge1$) : $\partial_{\vw}J_1=\vw$, $\partial_bJ_1=0$ ;
+$\vw\leftarrow(0{,}9\,;\,-0{,}9)^\T$, $b$ inchangé.
+\end{labcalc}
+
+\begin{labcalc}[marge et distances pour un $\vw$ donné]
+$\vw=(3,4)^\T$, $b=-5$. Calculer la marge, puis le score, la classe prédite et la distance à l'hyperplan des points
+$(2,1)$, $(1,0)$ et $(1\,;\,0{,}75)$.
+
+\outils Marge $2/\norm{\vw}$ et distance $\abs{\vw^\T\vx+b}/\norm{\vw}$ (C4.22).
+
+\rep $\norm{\vw}=5$, marge $=0{,}4$. Scores $5$ ; $-2$ ; $1$. Classes $+1$ ; $-1$ ; $+1$. Distances $1$ ; $0{,}4$ ; $0{,}2$
+(le troisième point est exactement sur la marge : sa distance est la demi-marge $1/\norm{\vw}$).
+\end{labcalc}
+
+\begin{labcalc}[dual à deux points : matrices du QP, puis $\vw$ et $b$]
+$\vx_1=(3,1)^\T$, $y_1=+1$ ; $\vx_2=(1,1)^\T$, $y_2=-1$ ; $C=1$. Écrire $\mK$, $\mP$, $\vq$, $\mA$ (\texttt{build\_svm\_dual\_qp}),
+résoudre le dual à la main, puis retrouver $\vw$, $b$ et la marge (\texttt{recover\_primal\_parameters}).
+
+\outils Dual du SVM et lecture des $\alpha_i$ (C4.26) ; exemple C4.27.
+
+\meth La contrainte $\vy^\T\valpha=0$ impose $\alpha_1=\alpha_2=\alpha$ : le dual devient une fonction d'une variable, à maximiser sur $0\le\alpha\le C$.
+
+\rep $\mK=\begin{pmatrix}10&4\\4&2\end{pmatrix}$, $\mP=\begin{pmatrix}10&-4\\-4&2\end{pmatrix}$, $\vq=\begin{pmatrix}-1\\-1\end{pmatrix}$,
+$\mA=\begin{pmatrix}1&-1\end{pmatrix}$. Objectif dual $2\alpha-2\alpha^2$, donc $\alpha_1=\alpha_2=\frac12$ ;
+$\vw=(1,0)^\T$, $b=-2$, marge $=2$ ; les deux points sont des support vectors libres.
+\end{labcalc}
+
+\begin{labcalc}[RBF kernel]
+Pour les deux points de L6, calculer la matrice de Gram du RBF kernel avec $\gamma=0{,}5$.
+
+\outils RBF kernel (C4.29).
+
+\rep $\norm{\vx_1-\vx_2}^2=4$, $k(\vx_1,\vx_2)=e^{-2}\approx0{,}1353$ ;
+$\mK=\begin{pmatrix}1&0{,}1353\\0{,}1353&1\end{pmatrix}$ (des $1$ sur la diagonale : un point est identique à lui-même).
+\end{labcalc}
+
+\section*{Synthèse : type de question $\to$ méthode}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+Type de question & Méthode\\\midrule
+Écrire le Lagrangian & Contrainte sous la forme $g\le0$, puis $\Lag=f+\lambda g$ avec $\lambda\ge0$ (C4.14).\\
+Dual function $\Dc(\lambda)$ (notée $g(\lambda)$ dans les annales) & $\nabla_{\vx}\Lag=\vzero$ donne $\vx(\lambda)$ ; reporter dans $\Lag$ (encadré méthode de C4).\\
+Problème dual et $\lambda^\star$ & $\max_{\lambda\ge0}\Dc(\lambda)$ : $\Dc'(\lambda)=0$ puis $\lambda^\star=\max(0,\tilde\lambda)$ (C4.17, C4.18).\\
+Contrainte active ou inactive ? & Tester le minimum sans contrainte : s'il est admissible, $\lambda^\star=0$ (C4.18) ; sinon $g(\vx^\star)=0$.\\
+Vérifier sa réponse & $g(\vx^\star)\le0$, $\lambda^\star g(\vx^\star)=0$, $\Dc(\lambda^\star)=f(\vx^\star)$ (C4.15, C4.16).\\
+Que représente $\lambda$ ? & Une pénalité pour la violation de la contrainte (C4.16).\\
+Poser un LP ou un QP pour un solveur & Minimisation, inégalités en « $\le$ », puis lire $(\vc,\mG,\vh)$ ou $(\mP,\vq,\mG,\vh)$ (ex.~2).\\
+Résoudre un petit LP à la main & Sommets du polygone admissible, comparer $\vc^\T\vx$ (ex.~2).\\
+Résoudre un QP sous contraintes de boîte & Minimum libre $-\mP^{-1}\vq$ ; s'il sort, fixer la coordonnée bloquée, minimiser en l'autre (C4.21).\\
+Une étape de gradient descent & $\vx_1=\vx_0-\gamma\nabla f(\vx_0)^\T$ (C4.2, C4.4) ; en 1D, facteur $1-\eta$ sur l'erreur (L1).\\
+Une étape de SGD sur le SVM & Marge $y_i(\vw^\T\vx_i+b)$ : si $\ge1$, $\vw\leftarrow(1-\eta)\vw$ ; sinon ajouter aussi $\eta Cy_i\vx_i$ à $\vw$ et $\eta Cy_i$ à $b$ (L4).\\
+Marge, distance, classe d'un point & $2/\norm{\vw}$ ; $\abs{\vw^\T\vx+b}/\norm{\vw}$ ; $\sign(\vw^\T\vx+b)$ (C4.22, L5).\\
+Retrouver $\vw$, $b$ depuis les $\alpha_i$ & $\vw=\sum_i\alpha_iy_i\vx_i$, $b=y_i-\vw^\T\vx_i$ pour un point avec $0<\alpha_i<C$ (C4.26, L6).\\\bottomrule
+\end{tabularx}
+
+\end{document}

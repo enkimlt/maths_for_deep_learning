@@ -1,0 +1,358 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+\usepackage{tikz}
+\usetikzlibrary{babel}
+
+% ---------- Macros locales -------------------------------------
+\newcommand{\CE}{\mathrm{CE}}
+\newcommand{\IG}{\mathrm{IG}}
+\newcommand{\lb}{\log_2}
+\newcommand{\en}[1]{{\NoAutoSpacing #1}}% texte anglais : pas d'espace avant ? et :
+% Titres de section un peu plus serrés (fiche dense)
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-1.8ex plus -.4ex minus -.2ex}{0.8ex plus .2ex}{\normalfont\Large\bfseries}}
+\makeatother
+
+\begin{document}
+\fiche{C7}{Théorie de l'information}{Information theory for machine learning}
+
+\textit{Sources : Lecture 7 (slides 6--25 : Part I ; 26--39 : Part II ; 40--62 : Part III ; 64 : Review Questions) ; TD6.
+Les encadrés verts A à D sont les calculs demandés à l'examen. Sauf mention contraire, $\log=\lb$ (bits).}
+
+\section*{1. Information d'un événement, entropy d'une variable}
+
+\begin{definition}[Self-information]\label{C7:selfinfo}
+Pour un événement $X=x$ de probabilité $P(x)>0$, la \emph{self-information} (« surprise ») est
+$I(x)=-\log P(x)$. Unité : le \textbf{bit} avec $\lb$, le \textbf{nat} avec $\ln$ ; $1$ nat $=1/\ln 2\approx1{,}443$
+bits, soit (bits) $=$ (nats)$/\ln2$. Un événement sûr a $I=0$ ; moins il est probable, plus $I$ est grand ($P\to0$ :
+$I\to\infty$). Pour des événements indépendants, les probabilités se multiplient et les informations
+\textbf{s'additionnent}, $-\lb P(x)^n=n\,I(x)$ : d'où le logarithme. $P=\frac12$ : 1 bit ; $P=\frac18$ (trois
+« heads » de suite) : $3=1+1+1$ bits.
+\end{definition}
+
+\begin{exemple}[compter les questions yes/no]\label{C7:bouteilles}
+Un résultat parmi $N$ équiprobables porte $\lb N$ bits et un test yes/no en donne au plus 1 : il faut au moins
+$\lb N$ tests. $N=1024$ bouteilles, une empoisonnée : $\lb1024=10$ languettes (la $j$-ième teste les bouteilles
+dont le $j$-ième chiffre binaire du numéro vaut 1).
+\end{exemple}
+
+\begin{definition}[Entropy (entropie de Shannon)]\label{C7:entropy}
+Pour une variable discrète $X$ de valeurs $x_i$ :
+\[H(X)=-\sum_iP(x_i)\log P(x_i)=\E_{x\sim P}\bigl[-\log P(x)\bigr]=\E\bigl[I(X)\bigr],\qquad\text{convention }0\log0=0.\]
+C'est la surprise moyenne, et le nombre moyen minimal de bits pour coder un résultat. Pour $X\in\{0,1\}$ avec
+$P(X=1)=p$, \emph{entropie binaire} : $H(p)=-p\lb p-(1-p)\lb(1-p)=H(1-p)$, maximale en $p=\frac12$ ($1$ bit $=\ln2\approx0{,}693$ nat),
+nulle en $p\in\{0,1\}$.
+\end{definition}
+
+\begin{proposition}[bornes]\label{C7:bornes}
+Pour $K$ valeurs possibles : $0\le H(X)\le\log K$. $H(X)=0$ ssi une valeur est certaine ; $H(X)=\log K$ ssi
+la distribution est uniforme. Exemple : $P=(\frac12,\frac14,\frac18,\frac18)$ donne
+$H=\frac12\cdot1+\frac14\cdot2+2\cdot\frac18\cdot3=1{,}75$ bits $<\lb4=2$.
+\end{proposition}
+
+\begin{methode}[Méthode A -- Entropy d'une distribution, à la calculatrice]
+\begin{enumerate}
+  \item Écrire la distribution, vérifier $\sum_ip_i=1$, retirer les $p_i=0$ (convention $0\log0=0$).
+  \item Écrire la formule : $H=-\sum_ip_i\lb p_i=\sum_ip_i\lb\frac1{p_i}$ (chaque terme est $\ge0$).
+  \item Calculatrice : $\lb x=\dfrac{\ln x}{\ln 2}$, avec $\ln2\approx0{,}6931$ (la touche « log » est en base 10 :
+  $\lb x=\frac{\log x}{\log 2}$ marche aussi). Le plus rapide : calculer $-\sum_ip_i\ln p_i$ (nats), puis diviser
+  \emph{une seule fois} par $\ln2$.
+  \item Raccourcis : uniforme sur $K$ valeurs, $H=\lb K$ ; deux classes, table $H(p)$. Contrôle :
+  $0\le H\le\lb K$ (\ref{C7:bornes}).
+\end{enumerate}
+\textbf{Exemple type annale} (deux classes de priors $\frac35$ et $\frac25$) :
+\[H=-\tfrac35\lb\tfrac35-\tfrac25\lb\tfrac25=0{,}6\times0{,}737+0{,}4\times1{,}322=0{,}442+0{,}529\approx0{,}971\text{ bit}.\]
+En nats : $-0{,}6\ln0{,}6-0{,}4\ln0{,}4=0{,}3065+0{,}3665=0{,}6730$, et $0{,}6730/0{,}6931\approx0{,}971$ bit
+($\le\lb2=1$).
+
+\smallskip
+\textbf{Table de valeurs} (arrondies à $10^{-3}$) ; $\lb3\approx1{,}585$, $\lb5\approx2{,}322$, $\lb7\approx2{,}807$,
+$\lb9\approx3{,}170$ :
+\begin{center}\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{l|cccccccccccc}
+$p$ & $\frac12$ & $\frac13$ & $\frac23$ & $\frac14$ & $\frac34$ & $\frac15$ & $\frac25$ & $\frac35$ & $\frac45$ & $\frac16$ & $\frac18$ & $\frac1{10}$\\[1pt]\hline
+$-\lb p$ & $1$ & $1{,}585$ & $0{,}585$ & $2$ & $0{,}415$ & $2{,}322$ & $1{,}322$ & $0{,}737$ & $0{,}322$ & $2{,}585$ & $3$ & $3{,}322$\\
+$-p\lb p$ & $0{,}5$ & $0{,}528$ & $0{,}390$ & $0{,}5$ & $0{,}311$ & $0{,}464$ & $0{,}529$ & $0{,}442$ & $0{,}258$ & $0{,}431$ & $0{,}375$ & $0{,}332$\\
+$H(p)$ & $1$ & $0{,}918$ & $0{,}918$ & $0{,}811$ & $0{,}811$ & $0{,}722$ & $0{,}971$ & $0{,}971$ & $0{,}722$ & $0{,}650$ & $0{,}544$ & $0{,}469$
+\end{tabular}
+\end{center}
+\end{methode}
+
+\begin{definition}[Differential entropy]\label{C7:diff}
+Pour $X$ continue de densité $f$ : $h(X)=-\int f(x)\log f(x)\dd x$ (en nats avec $\ln$). Valeurs du cours :
+$\Nc(\mu,\sigma^2)$ : $h=\frac12\ln(2\pi e\,\sigma^2)$ ; uniforme sur $[a,b]$ : $h=\ln(b-a)$ ; exponentielle de taux
+$\lambda$ : $h=1-\ln\lambda$. Elle \textbf{peut être négative} ($\mathcal U[0,\frac12]$ : $h=\ln\frac12\approx-0{,}69$)
+et n'est pas la limite de l'entropy discrète : seules les différences de $h$ ont un sens.
+\end{definition}
+
+\begin{remarque}[maximum entropy principle]\label{C7:maxent}
+Parmi les distributions qui respectent les contraintes connues, choisir celle d'entropy maximale (la moins biaisée) :
+support fini seul, uniforme ; support $[0,\infty)$ et moyenne, exponentielle ; moyenne et variance sur $\R$,
+gaussienne ; moyennes $\E[\phi_j(x)]$ connues, $p(x)\propto\exp\bigl(\sum_j\lambda_j\phi_j(x)\bigr)$ avec $\lambda_j$
+les multiplicateurs de Lagrange (voir C4) : c'est un softmax, les classifieurs softmax sont des modèles d'entropy
+maximale.
+\end{remarque}
+
+\section*{2. Plusieurs variables : conditional entropy, mutual information, information gain}
+
+\begin{definition}[Joint entropy, conditional entropy]\label{C7:joint}
+Pour deux variables discrètes de loi jointe $P(x,y)$ :
+\[H(X,Y)=-\sum_{x,y}P(x,y)\log P(x,y),\quad
+H(Y\mid X)=-\sum_{x,y}P(x,y)\log P(y\mid x)=\sum_xP(x)H(Y\mid X=x).\]
+$H(Y\mid X)$ est l'incertitude qui reste sur $Y$ une fois $X$ connu : la moyenne, pondérée par $P(x)$, des entropies
+des distributions conditionnelles $P(\cdot\mid x)$.
+\end{definition}
+
+\begin{proposition}[chain rule ; conditionner réduit l'entropy]\label{C7:chain}
+\[H(X,Y)=H(X)+H(Y\mid X)=H(Y)+H(X\mid Y),\qquad H(Y\mid X)\le H(Y)\ \text{ avec égalité ssi }X\indep Y.\]
+La chain rule vient de la product rule $P(x,y)=P(x)P(y\mid x)$ (voir C5) : on prend $-\E$ du log.
+\end{proposition}
+
+\begin{minipage}[t]{0.66\linewidth}
+\begin{definition}[Mutual information]\label{C7:mi}
+Information obtenue sur une variable en observant l'autre :
+\begin{align*}
+I(X;Y)&=H(X)-H(X\mid Y)=H(Y)-H(Y\mid X)\\
+&=H(X)+H(Y)-H(X,Y)=\sum_{x,y}P(x,y)\log\frac{P(x,y)}{P(x)P(y)}.
+\end{align*}
+Symétrique ; $I(X;Y)\ge0$ ; $I(X;Y)=0$ \textbf{ssi} $X\indep Y$. Elle détecte toute dépendance, même non
+linéaire : pour $Y=X^2$ avec $X$ symétrique, la corrélation est nulle mais $I(X;Y)>0$.
+\end{definition}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}
+\vspace{4pt}\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[fill=blue!12] (0,0) circle (1.25);
+  \draw[fill=red!12,fill opacity=0.55] (1.5,0) circle (1.25);
+  \draw (0,0) circle (1.25);
+  \node at (-0.52,0) {\scriptsize $H(X\mid Y)$};
+  \node at (0.75,0) {\scriptsize $I(X;Y)$};
+  \node at (2.02,0) {\scriptsize $H(Y\mid X)$};
+  \node at (-0.3,1.5) {\scriptsize $H(X)$};
+  \node at (1.8,1.5) {\scriptsize $H(Y)$};
+  \node at (0.75,-1.55) {\scriptsize réunion $=H(X,Y)$};
+\end{tikzpicture}
+\end{minipage}
+
+\begin{exemple}[pluie et parapluie, slides 27--30]\label{C7:ex-pluie}
+$X$ : rain, $Y$ : umbrella, loi jointe $P(x,y)$ ci-dessous.
+
+\begin{minipage}[c]{0.33\linewidth}\small
+\begin{tabular}{l|cc|c}
+ & umbr. & no & $P(x)$\\\hline
+rain & $0{,}3$ & $0{,}1$ & $0{,}4$\\
+no rain & $0{,}1$ & $0{,}5$ & $0{,}6$\\\hline
+$P(y)$ & $0{,}4$ & $0{,}6$ &
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.66\linewidth}
+$H(X)=H(Y)=H(0{,}4)=0{,}971$.\\
+$H(X,Y)=-(0{,}3\lb0{,}3+2\times0{,}1\lb0{,}1+0{,}5\lb0{,}5)=1{,}685$.\\
+$P(\text{rain}\mid\text{umbr.})=\frac{0{,}3}{0{,}4}=\frac34$ et $P(\text{rain}\mid\text{no})=\frac{0{,}1}{0{,}6}=\frac16$,
+donc\\ $H(X\mid Y)=0{,}4\,H(\tfrac34)+0{,}6\,H(\tfrac16)=0{,}4\times0{,}811+0{,}6\times0{,}650=0{,}715$.
+\end{minipage}
+
+\smallskip
+% À VÉRIFIER : la slide 30 écrit « 0.971+0.971-1.685=0.256 » ; avec ces valeurs arrondies on trouve 0,257
+% (valeur exacte 0,2564). Simple effet d'arrondi, pas une erreur de fond.
+$I(X;Y)=0{,}971-0{,}715=0{,}256$ bit : voir le parapluie retire environ un quart de l'incertitude sur la pluie.
+Contrôle : $0{,}971+0{,}971-1{,}685=0{,}257$, égal à l'arrondi près.
+\end{exemple}
+
+\begin{methode}[Méthode B -- $H(Y\mid X)$ et $I(X;Y)$ à partir d'une table de contingence (effectifs)]
+Table : une ligne par valeur $x$ de la feature, une colonne par classe $y$, effectifs $n_{xy}$, totaux de ligne $n_x$,
+total $n$.
+\begin{enumerate}
+  \item $H(Y)$ : totaux de colonne divisés par $n$, puis méthode A.
+  \item Pour chaque ligne $x$ : distribution conditionnelle $\bigl(n_{xy}/n_x\bigr)_y$ (diviser par le total
+  \emph{de la ligne}), puis $H(Y\mid X=x)$.
+  \item Moyenne pondérée par la taille des lignes : $H(Y\mid X)=\sum_x\frac{n_x}{n}\,H(Y\mid X=x)$.
+  \item $I(X;Y)=H(Y)-H(Y\mid X)$.
+  \item Contrôles : $0\le H(Y\mid X)\le H(Y)$ ; chain rule $H(X,Y)=H(X)+H(Y\mid X)$, où $H(X,Y)$ est la méthode A
+  appliquée aux cases $n_{xy}/n$.
+\end{enumerate}
+Raccourcis : ligne pure (une seule classe), $0$ bit ; ligne $50/50$, $1$ bit ; $(\frac23,\frac13)$ : $0{,}918$ ;
+$(\frac34,\frac14)$ : $0{,}811$.
+\end{methode}
+
+\begin{definition}[Information gain, algorithme ID3]\label{C7:ig}
+L'\emph{information gain} d'un split de la cible $Y$ sur la feature $X$ est la baisse d'entropy de la cible :
+\[\IG(Y,X)=H(Y)-H(Y\mid X)=H(\text{parent})-\sum_{\text{children}}\frac{n_{\text{child}}}{n_{\text{parent}}}\,H(\text{child})\ =I(X;Y).\]
+C'est la mutual information, utilisée pour construire un decision tree (n\oe uds $=$ features, arêtes $=$ réponses,
+feuilles $=$ prédictions). \textbf{ID3} : à chaque n\oe ud, calculer l'$\IG$ de chaque attribut restant, splitter sur
+celui d'$\IG$ maximal, recommencer dans chaque branche ; arrêt quand la branche est pure (entropy $0$) ou qu'il ne
+reste plus d'attribut. (C4.5 normalise l'$\IG$ : gain ratio.)
+\end{definition}
+
+\begin{methode}[Méthode C -- Information gain d'un split]
+\begin{enumerate}
+  \item $H(\text{parent})$ : effectifs des classes \emph{dans le n\oe ud} que l'on splitte, puis méthode A.
+  \item Pour chaque branche (child) : effectifs des classes, puis $H(\text{child})$.
+  \item $\IG=H(\text{parent})-\sum\frac{n_{\text{child}}}{n_{\text{parent}}}H(\text{child})$ ; on a toujours $\IG\ge0$.
+  Refaire pour chaque feature, garder le plus grand.
+\end{enumerate}
+Dans un sous-n\oe ud, le parent est le sous-n\oe ud : recalculer $H(\text{parent})$ avec ses seuls exemples.
+
+\smallskip
+\textbf{Exemple (slide 37).} 8 jours, 4 Yes et 4 No : $H(Y)=1$ bit.
+Outlook : Sunny (3 Yes, 1 No), Rainy (1 Yes, 3 No), $H(Y\mid\text{Outlook})=\frac48H(\frac34)+\frac48H(\frac14)=0{,}811$,
+$\IG=0{,}189$ bit.
+Wind : Weak (4 Yes, 2 No), Strong (0 Yes, 2 No), $H(Y\mid\text{Wind})=\frac68H(\frac23)+\frac28\cdot0=0{,}689$,
+$\IG=0{,}311$ bit. ID3 splitte d'abord sur Wind.
+\end{methode}
+
+\begin{remarque}[lecture deep learning]\label{C7:dl2}
+\textbf{Plancher de la loss} : un réseau qui prédit $q(y\mid\vx)$ vérifie
+$\E_{\vx,y}[-\log q(y\mid\vx)]\ge H(Y\mid X)$, avec égalité seulement si $q=P(y\mid\vx)$ ; des labels ambigus
+donnent $H(Y\mid X)>0$. Un modèle qui ignore $\vx$ ne fait pas mieux que $H(Y)$ : le gain maximal est $I(X;Y)$.
+\textbf{Data processing inequality} : pour $X\to\bm h_1\to\bm h_2\to\hat y$, $I(X;\bm h_2)\le I(X;\bm h_1)$, les couches
+ne peuvent que perdre de l'information. Feature selection : classer les features $X_j$ par $I(X_j;Y)$.
+\end{remarque}
+
+\section*{3. Comparer deux distributions : cross-entropy et KL divergence}
+
+Changement de point de vue : $P$ et $Q$ sont deux distributions de la \emph{même} variable, $P$ la vérité (données,
+labels) et $Q$ la prédiction du modèle.
+
+\begin{definition}[Cross-entropy]\label{C7:ce}
+\[\CE(P,Q)=-\sum_{x}P(x)\log Q(x)=\E_{x\sim P}\bigl[-\log Q(x)\bigr]\qquad(\text{non symétrique}).\]
+Nombre moyen de bits pour coder des résultats tirés selon $P$ avec un code optimisé pour $Q$. Pour un exemple de label
+$y$ et de prédiction $\hat y$ : binaire (sigmoid), $\CE(y,\hat y)=-y\log\hat y-(1-y)\log(1-\hat y)$ ; multi-classe
+(softmax), $\CE(\vy,\hat{\vy})=-\sum_{c=1}^Cy_c\log\hat y_c$. Avec un label \textbf{one-hot}, seule la probabilité
+prédite pour la vraie classe compte : $\CE=-\log\hat y_{\text{vraie}}$. Slide 44 : vérité Dog,
+$Q=(0{,}775\,;0{,}116\,;0{,}039\,;0{,}070)$, $\CE=-\lb0{,}775\approx0{,}368$ bit.
+\end{definition}
+
+\begin{proposition}[cross-entropy $=$ maximum likelihood]\label{C7:mle}
+Sommée sur le training set, la cross-entropy est la negative log-likelihood d'un modèle Bernoulli (binaire) ou
+Categorical (multi-classe) : la minimiser, c'est faire du maximum likelihood (voir C5).
+\end{proposition}
+
+\begin{definition}[Perplexity]\label{C7:ppl}
+$\mathrm{PPL}=\exp(\CE\text{ moyenne en nats})=2^{\,\CE\text{ moyenne en bits}}$ : le « nombre effectif de choix » entre
+lesquels le modèle hésite ; métrique usuelle des language models (prochain token $=$ classification).
+\end{definition}
+
+\begin{definition}[Kullback--Leibler divergence]\label{C7:kl}
+Pour deux distributions $P$, $Q$ de la même variable :
+\[\KL{P}{Q}=\sum_xP(x)\log\frac{P(x)}{Q(x)}=\E_{x\sim P}\Bigl[\log\frac{P(x)}{Q(x)}\Bigr]\qquad\text{(cas continu : intégrale des densités).}\]
+Information perdue quand $Q$ sert à approcher $P$. \textbf{Positive} : $\KL PQ\ge0$, avec égalité ssi $P=Q$ (Gibbs'
+inequality, par Jensen). \textbf{Asymétrique} : $\KL PQ\ne\KL QP$ en général, ce n'est pas une distance.
+\end{definition}
+
+\begin{theoreme}[$\CE=H+\mathrm{KL}$]\label{C7:decomp}
+\[\CE(P,Q)=H(P)+\KL PQ.\]
+Conséquences : (i) $\CE(P,Q)\ge H(P)$, avec égalité ssi $Q=P$ ; (ii) $\KL PQ$ est le nombre de bits \emph{en plus}
+quand on code $P$ avec un code fait pour $Q$ ; (iii) si $P$ est fixée (labels), $H(P)$ est une constante : minimiser
+la $\CE$ en $Q$ ou minimiser la KL revient au même, et l'entraînement ne réduit que le terme KL.
+\end{theoreme}
+\begin{idee}
+$\log\frac PQ=\log P-\log Q$, donc
+$\KL PQ=\sum_xP(x)\log P(x)-\sum_xP(x)\log Q(x)=-H(P)+\CE(P,Q)$.
+\end{idee}
+
+\begin{exemple}[slides 52--56]\label{C7:ex-kl}
+$P=(0{,}6\,;0{,}3\,;0{,}1)$ et $Q=(\frac13,\frac13,\frac13)$ :
+$\KL PQ=0{,}6\lb1{,}8+0{,}3\lb0{,}9+0{,}1\lb0{,}3=0{,}290$ bit, mais
+$\KL QP=\frac13\bigl(\lb\frac1{1{,}8}+\lb\frac1{0{,}9}+\lb\frac1{0{,}3}\bigr)=0{,}347$ bit ;
+$H(P)=1{,}295$ et $\CE(P,Q)=\lb3=1{,}585=1{,}295+0{,}290$.
+
+Codes : un mot de code a pour longueur $-\lb$ de la probabilité pour laquelle le code est construit. Météo
+$P=(\frac12,\frac14,\frac18,\frac18)$, code propre $0,10,110,111$ : $H(P)=1{,}75$ bits par jour. Avec le code de
+$Q=(\frac18,\frac18,\frac14,\frac12)$, de longueurs $3,3,2,1$ :
+$\CE(P,Q)=\frac12\cdot3+\frac14\cdot3+\frac18\cdot2+\frac18\cdot1=2{,}625$ bits, soit $\KL PQ=0{,}875$ bit de trop.
+\end{exemple}
+
+\begin{methode}[Méthode D -- Cross-entropy et KL divergence]
+\begin{enumerate}
+  \item \textbf{Label one-hot} : $\CE=-\lb Q(\text{vraie classe})$, un seul logarithme. Si $Q(\text{vraie classe})=0$,
+  la loss est $+\infty$.
+  \item \textbf{$P$ quelconque} : tableau à colonnes $x$, $P(x)$, $Q(x)$, $-\lb Q(x)$, puis
+  $\CE(P,Q)=\sum_xP(x)\times\bigl(-\lb Q(x)\bigr)$. $P$ (la vérité) pondère, $Q$ (le modèle) est dans le log.
+  \item \textbf{KL} : directement $\sum_xP(x)\lb\frac{P(x)}{Q(x)}$, ou $\KL PQ=\CE(P,Q)-H(P)$ (\ref{C7:decomp}) ;
+  faire les deux pour se vérifier.
+  \item Contrôles : $\KL PQ\ge0$, soit $\CE(P,Q)\ge H(P)$ ; l'ordre compte, $\KL PQ\ne\KL QP$ ; $P$ one-hot :
+  $H(P)=0$ donc $\CE=\mathrm{KL}$. Perplexity $=2^{\CE}$ avec la $\CE$ en bits.
+\end{enumerate}
+\end{methode}
+
+\begin{proposition}[gradients : cross-entropy contre MSE]\label{C7:grad}
+Softmax puis cross-entropy : $\pd{\CE}{z_c}=\hat y_c-y_c$ par rapport aux logits. Pour une sortie sigmoid
+$\hat y=\sigma(z)$ :
+\[\pd{\CE}{z}=\hat y-y,\qquad\pd{\mathrm{MSE}}{z}=2(\hat y-y)\,\hat y(1-\hat y)\quad\text{avec }\mathrm{MSE}=(\hat y-y)^2.\]
+Quand le réseau se trompe avec assurance ($y=1$, $\hat y\approx0$), le facteur $\hat y(1-\hat y)\approx0$ annule le
+gradient de la MSE : l'apprentissage cale quand il est le plus nécessaire. Slide 48, $y=1$, $\hat y=0{,}01$ :
+BCE $=-\ln0{,}01\approx4{,}6$ nats et gradient $0{,}99$ ; MSE $=0{,}99^2\approx0{,}98$ et gradient
+$2\times0{,}99\times0{,}01\times0{,}99\approx0{,}02$, environ 50 fois plus petit.
+\end{proposition}
+\begin{idee}
+$\sigma'(z)=\hat y(1-\hat y)$ et chain rule (voir C3). Pour la $\CE$ en nats :
+$\pd{}{z}\bigl[-y\ln\hat y-(1-y)\ln(1-\hat y)\bigr]=-y(1-\hat y)+(1-y)\hat y=\hat y-y$ : le log simplifie le facteur
+$\hat y(1-\hat y)$.
+\end{idee}
+
+\begin{methode}[Réponse type -- « \en{Why is the cross-entropy loss used for classification?} »]
+\begin{enumerate}
+  \item \textbf{Probabiliste} : la $\CE$ est la negative log-likelihood d'une sortie Categorical, la minimiser est le
+  maximum likelihood (\ref{C7:mle}). La MSE correspond à une sortie gaussienne, inadaptée à des labels de classe.
+  \item \textbf{Information} : $\CE=H(P)+\KL PQ$ avec $H(P)$ constante ; minimiser la $\CE$, c'est rapprocher $Q$
+  des labels au sens de la KL (\ref{C7:decomp}).
+  \item \textbf{Gradient} : $\hat y-y$ ne s'annule pas quand le modèle est faux avec assurance, contrairement à celui
+  de la MSE (\ref{C7:grad}) ; la pénalité $-\log\hat y$ tend vers l'infini quand $\hat y\to0$.
+\end{enumerate}
+\end{methode}
+
+\begin{remarque}[CE ou KL, sens de la KL, usages]\label{C7:usages}
+La $\CE$ suffit quand $P$ est fixée. La KL est nécessaire quand les deux distributions bougent (VAE), pour aligner
+deux distributions apprises (teacher--student), ou quand on veut $0$ pour un accord parfait. Sens : $\KL PQ$ moyenne sur les données, $Q$ doit couvrir toutes les régions où $P$ a de la
+masse (mass-covering) ; $\KL QP$ moyenne sur le modèle, $Q$ évite les régions où $P$ est petite, quitte à rater un
+mode (mode-seeking). VAE (voir C8) : loss $=$ reconstruction (une $\CE$ ou une MSE) $+\ \KL{q(\vz\mid\vx)}{p(\vz)}$,
+$p(\vz)=\Nc(\vzero,\mI)$ ; t-SNE minimise une KL.
+\end{remarque}
+
+\section*{4. Questions de révision}
+
+Review Questions de la slide 64 (sans corrigé dans le cours : réponses rédigées pour la fiche).
+\begin{enumerate}
+  \item \textbf{\en{Why must the self-information be a logarithm of the probability?}}
+  Pour des événements indépendants les probabilités se multiplient et l'information doit s'additionner : il faut une
+  fonction qui change les produits en sommes, le logarithme (\ref{C7:selfinfo}).
+  \item \textbf{\en{Entropy of a fair 8-sided die, in bits? Of a die that always shows 6?}}
+  Uniforme sur 8 faces : $H=\lb8=3$ bits, le maximum (\ref{C7:bornes}). Toujours 6 : $H=0$, aucune incertitude.
+  \item \textbf{\en{How many yes/no questions, at least, to find a number between 1 and 1000?}}
+  Il faut $\lb1000\approx9{,}97$ bits et une question en donne au plus 1 : au moins $10$ questions
+  ($2^9=512<1000\le2^{10}$), atteint par dichotomie (\ref{C7:bouteilles}).
+  \item \textbf{\en{Give two expressions of the mutual information. When is it zero?}}
+  $I(X;Y)=H(X)-H(X\mid Y)=H(X)+H(Y)-H(X,Y)$ ; nulle ssi $X$ et $Y$ sont indépendantes (\ref{C7:mi}).
+  \item \textbf{\en{Why does ID3 prefer the split with the largest information gain?}}
+  L'$\IG$ est la baisse d'incertitude sur la cible : le plus grand donne les branches les plus pures en moyenne
+  (\ref{C7:ig}).
+  \item \textbf{\en{Show that $\CE(P,Q)=H(P)+\KL PQ$. Why does minimizing either one give the same classifier?}}
+  $\KL PQ=\sum P\log P-\sum P\log Q=-H(P)+\CE(P,Q)$. Les labels $P$ sont fixés, donc $H(P)$ ne dépend pas de $Q$ :
+  les deux objectifs diffèrent d'une constante et ont le même minimiseur (\ref{C7:decomp}).
+  \item \textbf{\en{Why does the MSE gradient vanish for a confidently wrong sigmoid output, while the CE gradient does not?}}
+  Le gradient de la MSE contient $\sigma'(z)=\hat y(1-\hat y)\approx0$ quand $\hat y\approx0$ ou $1$. Dans la $\CE$,
+  le log simplifie ce facteur : le gradient vaut $\hat y-y$, de taille $\approx1$ (\ref{C7:grad}).
+\end{enumerate}
+
+\begin{piege}
+\begin{itemize}
+  \item $0\log0=0$ dans une entropy, mais $-\log0=+\infty$ dans une $\CE$ ou une KL (vraie classe prédite à $0$).
+  \item $H(Y\mid X)$ : normaliser chaque ligne par \emph{son} total, puis pondérer par $n_x/n$. Ce n'est ni la moyenne
+  simple des entropies de ligne, ni l'entropy des cases de la table (qui est $H(X,Y)$).
+  \item Information gain dans un sous-n\oe ud : $H(\text{parent})$ est celle du sous-n\oe ud, pas celle de la racine.
+  \item $\CE(P,Q)$ : la vérité $P$ devant le log, le modèle $Q$ dans le log. Ni la $\CE$ ni la KL ne sont symétriques.
+  La notation $H(P,Q)$ désigne parfois la $\CE$ : ne pas la confondre avec la joint entropy $H(X,Y)$.
+  \item Le minimum de la $\CE$ en $Q$ est $H(P)$, pas $0$ (sauf label one-hot) ; celui de la KL est $0$.
+  \item $I(X;Y)=0$ équivaut à l'indépendance ; une corrélation nulle ne suffit pas.
+  \item Entropy discrète $\ge0$, differential entropy parfois négative. Annoncer l'unité : bits ($\lb$) ou nats ($\ln$).
+\end{itemize}
+\end{piege}
+
+\begin{liens}
+\textbf{C5} : cross-entropy $=$ negative log-likelihood ; l'annale demande l'entropy des priors d'un Naive Bayes
+(méthode A). \textbf{C3} : back-propagation depuis le gradient $\hat y-y$. \textbf{C4} : Lagrangian (entropy maximale).
+\textbf{C8} : loss du VAE $=$ reconstruction $+$ KL.
+\end{liens}
+
+\end{document}

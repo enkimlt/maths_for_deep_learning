@@ -1,0 +1,354 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales à la fiche --------------------------
+\providecommand{\ve}{\bm{e}}
+\providecommand{\vr}{\bm{r}}
+\providecommand{\vd}{\bm{d}}
+\providecommand{\vlambda}{\bm{\lambda}}
+\providecommand{\mT}{\bm{T}}
+\providecommand{\mR}{\bm{R}}
+\providecommand{\mH}{\bm{H}}
+\newcommand{\bmat}[1]{\begin{bmatrix}#1\end{bmatrix}}
+\newcommand{\sbmat}[1]{\left[\begin{smallmatrix}#1\end{smallmatrix}\right]}
+
+\begin{document}
+\fiche{C1}{Vecteurs, matrices et géométrie}{Vectors, matrices and geometry}
+
+\textit{Sources : Lecture 1, slides 5--47 (appendice : slides 48--54) ; TD1. À l'examen (annales 2024 et 2025) :
+exercice~1 (a)--(c) $\to$ méthode~M2 ; exercice~2 de 2024 $\to$ méthodes~M3 et~M4.}
+
+\section*{1. Vecteurs et matrices (slides 5--13)}
+
+\begin{definition}[Vecteur, linear combination, span]\label{C1:vecteur}
+Un \emph{sample} est un vecteur colonne $\vx=(x_1,\dots,x_n)^\T\in\R^n$ ($n$ features) ; $\vx+\vy$ et $\lambda\vx$ se calculent
+composante par composante. Une \emph{linear combination} (combinaison linéaire) de $\vx_1,\dots,\vx_k$ est
+$\lambda_1\vx_1+\dots+\lambda_k\vx_k$ ; leur ensemble est le \emph{span} (espace engendré) $\spn(\vx_1,\dots,\vx_k)$.
+\end{definition}
+
+\begin{definition}[Produit matriciel]\label{C1:produit}
+Pour $\mA\in\R^{m\times n}$ et $\mB\in\R^{n\times k}$, $\mC=\mA\mB\in\R^{m\times k}$ avec
+\[c_{ij}=\sum_{l=1}^n a_{il}\,b_{lj}\quad(\text{ligne $i$ de $\mA$}\times\text{colonne $j$ de $\mB$}),\qquad (m\times n)(n\times k)=(m\times k).\]
+Les dimensions intérieures doivent coïncider. En général $\mA\mB\neq\mB\mA$.
+\end{definition}
+
+\begin{exemple}[slide 11]\label{C1:ex-produit}
+$\mA=\sbmat{1&2&3\\3&2&1}\in\R^{2\times3}$, $\mB=\sbmat{0&2\\1&-1\\0&1}\in\R^{3\times2}$. Alors
+$\mA\mB=\sbmat{2&3\\2&5}\in\R^{2\times2}$ (par exemple $c_{12}=1\cdot2+2\cdot(-1)+3\cdot1=3$), alors que
+$\mB\mA=\sbmat{6&4&2\\-2&0&2\\3&2&1}\in\R^{3\times3}$ : pas la même matrice, pas même la même taille.
+\end{exemple}
+
+\begin{proposition}[Identité, transposée, inverse, dataset]\label{C1:transpose}
+\emph{Identité} : $\mI_m\mA=\mA\mI_n=\mA$ pour $\mA\in\R^{m\times n}$. \emph{Transposée} : $(\mA^\T)_{ij}=a_{ji}$ et
+$(\mA\mB)^\T=\mB^\T\mA^\T$ (l'ordre s'inverse). \emph{Inverse} : pour $\mA$ carrée, $\mA^{-1}$ vérifie
+$\mA\mA^{-1}=\mA^{-1}\mA=\mI$ (elle n'existe pas toujours ; en pratique on résout $\mA\vx=\vb$ sans calculer $\mA^{-1}$).
+\emph{Dataset} : $\mX\in\R^{m\times n}$, de lignes $\vx_i^\T$ (lignes $=$ samples, colonnes $=$ features).
+\end{proposition}
+
+\begin{horscours}[Inverse d'une matrice $2\times2$ ; standard]\label{C1:inv2}
+Si $ad-bc\neq0$ : $\sbmat{a&b\\c&d}^{-1}=\frac{1}{ad-bc}\sbmat{d&-b\\-c&a}$. Exemple :
+$\sbmat{2&1\\1&2}^{-1}=\frac13\sbmat{2&-1\\-1&2}$. Sert pour $(\mB^\T\mB)^{-1}$ dans la méthode~M4.
+\end{horscours}
+
+\section*{2. Matrices et applications linéaires (slides 14--17)}
+
+\begin{definition}[Linear mapping, transformation matrix]\label{C1:lineaire}
+$\mA\in\R^{m\times n}$ définit le \emph{linear mapping} (application linéaire) $\Phi:\R^n\to\R^m$, $\Phi(\vx)=\mA\vx$, qui vérifie
+$\Phi(\vx+\vy)=\Phi(\vx)+\Phi(\vy)$ et $\Phi(\lambda\vx)=\lambda\Phi(\vx)$.
+Réciproquement (standard), tout $\Phi:\R^n\to\R^m$ linéaire s'écrit $\Phi(\vx)=\mA_\Phi\vx$, où la colonne $j$ de la
+\emph{transformation matrix} $\mA_\Phi\in\R^{m\times n}$ est $\Phi(\ve_j)$ ($\ve_j$ : $j$-ième vecteur de la base canonique).
+\end{definition}
+
+\begin{remarque}[Lien deep learning, slide 14]\label{C1:affine}
+Une couche dense avant activation calcule $\vz=\mW\vx+\vb$ : transformation \emph{affine} (linéaire plus translation),
+non linéaire si $\vb\neq\vzero$ (elle n'envoie pas $\vzero$ sur $\vzero$).
+\end{remarque}
+
+\begin{exemple}[Transformations du plan : slide 15, TD1 ex.~3 et~6]\label{C1:transfos}
+Les colonnes de la matrice sont les images de $\ve_1$ et $\ve_2$.
+\emph{Scaling} $\sbmat{s_1&0\\0&s_2}$ : étire l'axe $x_1$ d'un facteur $s_1$ et l'axe $x_2$ d'un facteur $s_2$.
+\emph{Rotation} d'angle $\theta$ (sens trigonométrique) $\sbmat{\cos\theta&-\sin\theta\\\sin\theta&\cos\theta}$ : conserve longueurs et angles.
+\emph{Reflection} $\sbmat{-1&0\\0&1}$ : symétrie par rapport à l'axe $x_2$, conserve les longueurs.
+\emph{Shear} (cisaillement) $\sbmat{1&k\\0&1}$ : $(x_1,x_2)\mapsto(x_1+kx_2,\,x_2)$, glissement horizontal proportionnel à $x_2$.
+\textbf{Composition} : $\mA\mB\vx=\mA(\mB\vx)$, donc \textbf{$\mB$ agit en premier}, puis $\mA$ (lecture de droite à gauche).
+\end{exemple}
+
+\begin{theoreme}[Basis change, slide 16]\label{C1:basis}
+Soit $\Phi:V\to W$ linéaire, $B,B'$ deux bases de $V$ et $C,C'$ deux bases de $W$. On note $\mA_\Phi$ la transformation matrix de $\Phi$
+dans les bases $B\to C$, $\mA'_\Phi$ dans les bases $B'\to C'$, $\mS$ la matrice de changement de base de $B'$ vers $B$ et $\mT$
+celle de $C'$ vers $C$. Alors
+\[\mA'_\Phi=\mT^{-1}\,\mA_\Phi\,\mS.\]
+\end{theoreme}
+
+\begin{exemple}[slide 17]\label{C1:ex-basis}
+$\mA_\Phi=\sbmat{2&1\\1&3}$, $\mS=\sbmat{1&1\\1&-1}$, $\mT=\sbmat{2&0\\0&1}$. Pour $\vv=(1,2)$ (coordonnées dans $B'$) :
+$\vv\xrightarrow{\,\mS\,}(3,-1)\xrightarrow{\,\mA_\Phi\,}(5,0)\xrightarrow{\,\mT^{-1}\,}(2{,}5\,;\,0)$, et directement
+$\mA'_\Phi\vv=(2{,}5\,;\,0)$ avec $\mA'_\Phi=\mT^{-1}\mA_\Phi\mS=\sbmat{1{,}5&0{,}5\\4&-2}$.
+\end{exemple}
+
+\section*{3. Systèmes linéaires (slides 19--24)}
+
+\begin{proposition}[Les trois cas]\label{C1:systeme}
+Un système de $m$ équations à $n$ inconnues s'écrit $\mA\vx=\vb$ avec $\mA\in\R^{m\times n}$. Il a :
+\begin{enumerate*}[label=(\roman*)]
+  \item une \textbf{solution unique} ;
+  \item une \textbf{infinité de solutions} (il reste des \emph{free variables}) ;
+  \item \textbf{aucune solution} (équations incompatibles).
+\end{enumerate*}
+S'il est non vide, l'ensemble des solutions est un sous-espace \emph{affine}
+$\vx_p+\{\text{solutions de }\mA\vx=\vzero\}$ (point, droite, plan\dots), \emph{vectoriel} seulement si $\vb=\vzero$.
+\end{proposition}
+
+\begin{methode}[Méthode M1 -- Résoudre $\mA\vx=\vb$ par élimination de Gauss]
+\begin{enumerate}
+  \item Écrire $[\mA\mid\vb]$ et l'\emph{échelonner} (des zéros sous chaque pivot) par opérations sur les lignes : échanger deux lignes,
+  multiplier une ligne par un réel non nul, ajouter à une ligne un multiple d'une autre.
+  \item Lire : une ligne $[0\ \cdots\ 0\mid c]$ avec $c\neq0$ $\Rightarrow$ aucune solution. Sinon, les colonnes sans pivot donnent les
+  free variables : aucune $\Rightarrow$ solution unique ; au moins une $\Rightarrow$ infinité de solutions.
+  \item Remonter (ou réduire : pivots à $1$, zéros au-dessus) et écrire
+  $\vx=\vx_p+{}$combinaison des directions associées aux free variables.
+\end{enumerate}
+\end{methode}
+
+\begin{exemple}[Solution unique, slide 21]\label{C1:ex-unique}
+$x+y-z=2$, $2x-y=-1$, $x-2y+2z=-1$. Avec $\rho_2\leftarrow\rho_2-2\rho_1$ et $\rho_3\leftarrow\rho_3-\rho_1$ : $-3y+2z=-5$ et
+$-3y+3z=-3$ ; puis $\rho_3\leftarrow\rho_3-\rho_2$ : $z=2$. En remontant : $y=3$, puis $x=1$. Solution unique $(1,3,2)$.
+\end{exemple}
+
+\begin{exemple}[Infinité de solutions, slide 22]\label{C1:ex-infini}
+$\left\{\begin{smallmatrix}x-y-2w=2\\x+y+3z+w=1\\-y+z-w=0\end{smallmatrix}\right.$ (inconnues $x,y,z,w$) a pour forme échelonnée réduite
+$\left[\begin{smallmatrix}1&0&0&-4/5\\0&1&0&6/5\\0&0&1&1/5\end{smallmatrix}\,\middle|\,\begin{smallmatrix}9/5\\-1/5\\-1/5\end{smallmatrix}\right]$ :
+$w$ est une free variable et
+\[\Bigl\{\underbrace{\tfrac15(9,-1,-1,0)^\T}_{\text{solution particulière }\vx_p}+\,w\,\underbrace{\tfrac15(4,-6,-1,5)^\T}_{\text{direction }\vd}\ \Big|\ w\in\R\Bigr\}.\]
+Droite de $\R^4$ parallèle à $\spn(\vd)$ ne passant pas par $\vzero$ : sous-espace affine de dimension 1, pas vectoriel.
+\end{exemple}
+
+\begin{remarque}[Régression linéaire, slide 24]\label{C1:normal}
+Minimiser $\norm{\mX\vw-\vy}^2$ conduit aux \emph{normal equations} $\mX^\T\mX\,\vw=\mX^\T\vy$ (un système $\mA\vw=\vb$) ;
+$\hat\vy=\mX\vw^\star$ est la projection orthogonale de $\vy$ sur les colonnes de $\mX$ (\ref{C1:proj-U}).
+\end{remarque}
+
+\section*{4. Rank, kernel et image (slides 25--29)}
+
+\begin{definition}[Rank]\label{C1:rank}
+% Slide 25 : « the number of linearly independent columns » ; il faut lire « nombre maximal » (formulation précisée ici).
+Le \emph{rank} (rang) de $\mA\in\R^{m\times n}$, noté $\rk(\mA)$, est le nombre maximal de colonnes linéairement indépendantes
+(de façon équivalente, de lignes). Rappel standard : $\vv_1,\dots,\vv_k$ sont \emph{linéairement indépendants} si
+$\lambda_1\vv_1+\dots+\lambda_k\vv_k=\vzero$ impose $\lambda_1=\dots=\lambda_k=0$.
+En pratique, $\rk(\mA)$ est le nombre de pivots (lignes non nulles) d'une forme échelonnée de $\mA$.
+\end{definition}
+
+\begin{proposition}[Propriétés du rank, slide 25]\label{C1:rank-prop}
+\begin{enumerate*}[label=(\roman*)]
+  \item $\rk(\mA)=\rk(\mA^\T)$, donc $\rk(\mA)\le\min(m,n)$ ;
+  \item $\mA\in\R^{n\times n}$ est inversible $\iff\rk(\mA)=n$ ;
+  \item $\mA\vx=\vb$ a une solution $\iff\rk(\mA)=\rk([\mA\mid\vb])$.
+\end{enumerate*}
+\end{proposition}
+
+\begin{exemple}[slide 25]\label{C1:ex-rank}
+$\mA=\sbmat{1&2&1\\-2&-3&1\\3&5&0}\ \xrightarrow[\rho_3-3\rho_1]{\rho_2+2\rho_1}\ \sbmat{1&2&1\\0&1&3\\0&-1&-3}\ \xrightarrow{\rho_3+\rho_2}\
+\sbmat{1&2&1\\0&1&3\\0&0&0}$ : deux pivots, donc $\rk(\mA)=2$.
+\end{exemple}
+
+\begin{definition}[Kernel et image, slide 26]\label{C1:ker-im}
+Soit $\Phi:V\to W$ linéaire, $\Phi(\vx)=\mA\vx$.
+\begin{itemize}
+  \item \emph{Kernel} (noyau, \emph{null space}) : $\ker(\Phi)=\{\vv\in V:\Phi(\vv)=\vzero_W\}$, l'ensemble des solutions de
+  $\mA\vx=\vzero$.
+  \item \emph{Image} (\emph{range}) : $\Ima(\Phi)=\{\Phi(\vv):\vv\in V\}$, l'espace engendré par les colonnes de $\mA$
+  (\emph{column space}).
+\end{itemize}
+Ce sont des sous-espaces vectoriels de $V$ et de $W$. De plus $\rk(\mA)=\dim\Ima(\Phi)$, et
+$\ker(\Phi)=\{\vzero\}\iff\Phi$ injective.
+\end{definition}
+
+\begin{theoreme}[Rank--nullity, slide 29]\label{C1:rank-nullity}
+Pour $\Phi:V\to W$ linéaire, et en particulier pour $\mA\in\R^{m\times n}$ :
+\[\dim\ker(\Phi)+\dim\Ima(\Phi)=\dim V,\qquad\rk(\mA)+\operatorname{nullity}(\mA)=n,\]
+où $\operatorname{nullity}(\mA)=\dim\ker$ et $n$ est le nombre de \textbf{colonnes} (dimension de l'espace de départ).
+Si $\rk(\mA)<n$, le kernel est non trivial et $\mA\vx=\vzero$ a une infinité de solutions.
+\end{theoreme}
+
+\begin{exemple}[slide 27]\label{C1:ex-ker}
+$\Phi:\R^3\to\R^2$, $\mA=\sbmat{1&2&-1\\1&0&1}$. \emph{Image} : les colonnes engendrent déjà $\R^2$ (rank 2), donc $\Ima(\Phi)=\R^2$.
+\emph{Kernel} : $x_1+2x_2-x_3=0$ et $x_1+x_3=0$ donnent $x_1=-x_3$, $x_2=x_3$, donc $\ker(\Phi)=\spn\bigl((-1,1,1)^\T\bigr)$,
+une droite de $\R^3$. Vérification : $1+2=3$.
+\end{exemple}
+
+\begin{methode}[Méthode M2 -- Question type d'examen : $\mA_\Phi$, rank, kernel, image d'un linear mapping]
+\begin{enumerate}
+  \item \textbf{Transformation matrix.} Ligne $i$ de $\mA_\Phi$ $=$ coefficients de $x_1,\dots,x_n$ dans la $i$-ième composante
+  de $\Phi(\vx)$. Ainsi $\Phi(x_1,x_2)=(ax_1+bx_2,\ cx_1+dx_2)$ donne $\mA_\Phi=\sbmat{a&b\\c&d}$ (colonne $j$ $=\Phi(\ve_j)$).
+  \item \textbf{Rank.} Échelonner $\mA_\Phi$ (méthode~M1, étape~2) et compter les pivots. Raccourci $2\times2$ : colonnes non
+  proportionnelles $\Rightarrow\rk=2$ ; proportionnelles et non toutes nulles $\Rightarrow\rk=1$.
+  \item \textbf{Kernel.} Résoudre $\mA_\Phi\vx=\vzero$ sur la forme échelonnée ; exprimer les variables à pivot en fonction des free
+  variables ; écrire $\ker(\Phi)=\spn(\dots)$, un vecteur par free variable.
+  \item \textbf{Image.} $\Ima(\Phi)=\spn$ des colonnes de $\mA_\Phi$ ; n'en garder que $\rk(\mA_\Phi)$ indépendantes (celles des pivots).
+  \item \textbf{Dimensions.} $\dim\Ima(\Phi)=\rk(\mA_\Phi)$, $\dim\ker(\Phi)=n-\rk(\mA_\Phi)$ (rank--nullity, \ref{C1:rank-nullity}) :
+  vérifier que la somme vaut $n$.
+\end{enumerate}
+Pour $\Phi:\R^2\to\R^2$ : \textbf{rank plein} ($\rk=2$) $\Rightarrow\ker(\Phi)=\{\vzero\}$ (dimension 0) et $\Ima(\Phi)=\R^2$ ;
+\textbf{rank 1} $\Rightarrow\ker(\Phi)$ et $\Ima(\Phi)$ sont deux droites (dimension 1), $\Ima(\Phi)$ étant engendrée par une colonne non nulle.
+\end{methode}
+
+\begin{exemple}[Les deux cas de la méthode M2]\label{C1:ex-M2}
+\emph{Rank plein.} $\Phi(x_1,x_2)=(x_1+3x_2,\ 2x_1+5x_2)$ : $\mA_\Phi=\sbmat{1&3\\2&5}\xrightarrow{\rho_2-2\rho_1}\sbmat{1&3\\0&-1}$,
+deux pivots, $\rk=2$. Alors $-x_2=0$ puis $x_1=0$ : $\ker(\Phi)=\{\vzero\}$, $\Ima(\Phi)=\R^2$ ; dimensions $0+2=2$.
+
+\emph{Rank 1.} $\Phi(x_1,x_2)=(x_1-2x_2,\ -3x_1+6x_2)$ : $\mA_\Phi=\sbmat{1&-2\\-3&6}\xrightarrow{\rho_2+3\rho_1}\sbmat{1&-2\\0&0}$,
+un pivot, $\rk=1$. Kernel : $x_1=2x_2$, $x_2$ libre, donc $\ker(\Phi)=\spn\bigl((2,1)^\T\bigr)$. Image : la colonne 2 vaut $-2$ fois
+la colonne 1, donc $\Ima(\Phi)=\spn\bigl((1,-3)^\T\bigr)$. Dimensions $1+1=2$.
+\end{exemple}
+
+\section*{5. Inner product, normes, distances, angles (slides 31--36)}
+
+\begin{definition}[Dot product et normes]\label{C1:dot}
+Sur $\R^n$, l'\emph{inner product} (produit scalaire) standard est le \emph{dot product} ; il donne un nombre. Normes $\ell_1$ et
+$\ell_2$ (euclidienne, notée $\norm{\vx}$ par défaut) :
+\[\inner{\vx}{\vy}=\vx^\T\vy=\sum_{i=1}^n x_iy_i,\qquad\norm{\vx}_1=\sum_{i=1}^n\abs{x_i},\qquad
+\norm{\vx}_2=\sqrt{\sum_{i=1}^n x_i^2}=\sqrt{\vx^\T\vx}.\]
+\end{definition}
+
+\begin{definition}[Distance]\label{C1:distance}
+Une norme induit une distance $d(\vx,\vy)=\norm{\vx-\vy}$. Une distance (\emph{metric}) vérifie, pour tous $\vx,\vy,\vz$ :
+$d(\vx,\vy)\ge0$ avec égalité $\iff\vx=\vy$ ; $d(\vx,\vy)=d(\vy,\vx)$ ; $d(\vx,\vz)\le d(\vx,\vy)+d(\vy,\vz)$ (inégalité triangulaire).
+Euclidean distance : $d_2(\vx,\vy)=\sqrt{\sum_{i=1}^n(x_i-y_i)^2}$ ; Manhattan distance : $d_1(\vx,\vy)=\sum_{i=1}^n\abs{x_i-y_i}$.
+\end{definition}
+
+\begin{definition}[Angle, cosine similarity, orthogonalité]\label{C1:cos}
+Pour $\vx,\vy$ \textbf{non nuls}, l'angle $\omega\in[0,\pi]$ entre eux est défini par
+\[\cos\omega=\frac{\inner{\vx}{\vy}}{\norm{\vx}\,\norm{\vy}}\quad(\text{\emph{cosine similarity}}).\]
+Par Cauchy--Schwarz, $\abs{\inner{\vx}{\vy}}\le\norm{\vx}\norm{\vy}$, donc $\cos\omega\in[-1,1]$. Le cosinus compare les
+\emph{directions}, indépendamment de l'échelle ; une \emph{similarity} n'a pas d'axiomes, ce n'est pas une distance.
+$\vx$ et $\vy$ sont \emph{orthogonaux} si $\inner{\vx}{\vy}=0$ ($\omega=\pi/2$), \emph{orthonormaux} si de plus $\norm{\vx}=\norm{\vy}=1$.
+Signe de $\vx^\T\vy$ : $>0$ angle aigu, $=0$ angle droit, $<0$ angle obtus.
+\end{definition}
+
+\begin{exemple}[slide 35]\label{C1:ex-cos}
+$\vx=(1,1)^\T$, $\vy=(-1,1)^\T$ : $\vx^\T\vy=-1+1=0$, donc $\cos\omega=0$, $\omega=\pi/2$ : vecteurs orthogonaux.
+\end{exemple}
+
+\section*{6. Projections orthogonales (slides 37--40)}
+
+\begin{proposition}[Projection sur une droite, slides 37--38]\label{C1:proj-droite}
+Soit $U=\spn(\vb)$ avec $\vb\neq\vzero$. La projection orthogonale de $\vx$ sur $U$ est
+\[\pi_U(\vx)=\frac{\vb^\T\vx}{\norm{\vb}^2}\,\vb=\mP\vx,\qquad\mP=\frac{\vb\vb^\T}{\vb^\T\vb}\quad(\text{\emph{projection matrix}}).\]
+Le résidu $\vx-\pi_U(\vx)$ est orthogonal à $\vb$, et $\mP^2=\mP$ (projeter deux fois ne change plus rien).
+\end{proposition}
+\begin{idee}
+On cherche $\pi_U(\vx)=\lambda\vb$ tel que le résidu soit orthogonal à $\vb$ : $\vb^\T(\vx-\lambda\vb)=0$ donne
+$\lambda=\vb^\T\vx/\vb^\T\vb$. Attention : $\vb^\T\vb$ est un nombre, $\vb\vb^\T$ est une matrice $n\times n$.
+\end{idee}
+
+\begin{exemple}[slide 39]\label{C1:ex-proj}
+$\vb=(1,2,2)^\T$, $\vx=(1,1,1)^\T$ : $\vb^\T\vb=9$, $\vb^\T\vx=5$, donc $\pi_U(\vx)=\frac59(1,2,2)^\T=\frac19(5,10,10)^\T$,
+qui est bien dans $\spn(\vb)$.
+\end{exemple}
+
+\begin{proposition}[Projection sur un sous-espace, slide 40]\label{C1:proj-U}
+% Slide 40 : la formule B(B^T B)^{-1}B^T x est donnée sans l'hypothèse « colonnes de B linéairement indépendantes »,
+% nécessaire pour que B^T B soit inversible (vérifié sur le PDF). Hypothèse ajoutée ici et signalée dans l'idée de preuve.
+Soit $U=\spn(\vb_1,\dots,\vb_k)\subset\R^n$ avec $\vb_1,\dots,\vb_k$ \textbf{linéairement indépendants}, et
+$\mB=[\vb_1\ \cdots\ \vb_k]\in\R^{n\times k}$. Alors
+\[\pi_U(\vx)=\mB\,(\mB^\T\mB)^{-1}\mB^\T\vx.\]
+C'est le point de $U$ le plus proche de $\vx$, et le résidu $\vx-\pi_U(\vx)$ est orthogonal à $U$. C'est la solution des
+normal equations des moindres carrés (\ref{C1:normal}).
+\end{proposition}
+\begin{idee}
+$\pi_U(\vx)=\mB\vlambda$ et le résidu est orthogonal à chaque $\vb_i$ : $\mB^\T(\vx-\mB\vlambda)=\vzero$, soit
+$\mB^\T\mB\,\vlambda=\mB^\T\vx$. L'indépendance des colonnes (hypothèse non écrite sur la slide) rend $\mB^\T\mB$ inversible.
+\end{idee}
+
+\begin{methode}[Méthode M3 -- Projection sur une droite $U=\spn(\vb)$]
+\begin{enumerate}
+  \item Calculer les deux nombres $\vb^\T\vx$ et $\vb^\T\vb=\norm{\vb}^2$, puis
+  $\pi_U(\vx)=\frac{\vb^\T\vx}{\vb^\T\vb}\,\vb$ (un nombre fois $\vb$).
+  \item Résidu $\vr=\vx-\pi_U(\vx)$ ; vérifier $\vb^\T\vr=0$. Distance de $\vx$ à $U$ : $d(\vx,U)=\norm{\vr}$.
+  \item Si on demande la matrice : $\mP=\vb\vb^\T/\vb^\T\vb$ (entrée $(i,j)$ : $b_ib_j/\vb^\T\vb$), puis vérifier $\mP\vx=\pi_U(\vx)$.
+\end{enumerate}
+\end{methode}
+
+\begin{methode}[Méthode M4 -- Question type d'examen : projection sur $U=\spn(\vb_1,\dots,\vb_k)$]
+\begin{enumerate}
+  \item Former $\mB=[\vb_1\ \cdots\ \vb_k]$ (vecteurs de base en \emph{colonnes}).
+  \item Calculer $\mB^\T\mB$ (matrice $k\times k$ des produits $\vb_i^\T\vb_j$) et $\mB^\T\vx$ (vecteur des $\vb_i^\T\vx$).
+  \item Résoudre $\mB^\T\mB\,\vlambda=\mB^\T\vx$ (pour $k=2$ : inverse $2\times2$, \ref{C1:inv2}).
+  \item $\pi_U(\vx)=\mB\vlambda=\lambda_1\vb_1+\dots+\lambda_k\vb_k$.
+  \item \textbf{Vérifier $\pi_U(\vx)\in U$} : c'est une combinaison linéaire des $\vb_i$, de coefficients $\lambda_i$ (les donner).
+  \item \textbf{Vérifier $\vx-\pi_U(\vx)\perp U$} : calculer $\vr=\vx-\pi_U(\vx)$ et montrer $\vb_i^\T\vr=0$ pour \emph{chaque}
+  vecteur de base ; alors $\vr$ est orthogonal à toute combinaison linéaire des $\vb_i$, donc à $U$.
+\end{enumerate}
+\textbf{Raccourci.} Si les $\vb_i$ sont orthogonaux deux à deux, $\mB^\T\mB$ est diagonale et
+$\lambda_i=\vb_i^\T\vx/\norm{\vb_i}^2$ : $\pi_U(\vx)$ est la somme des projections sur chaque droite $\spn(\vb_i)$.
+Commencer par tester $\vb_i^\T\vb_j=0$ ; sinon, ce raccourci est \textbf{faux}.
+\end{methode}
+
+\begin{exemple}[Méthode M4, base non orthogonale]\label{C1:ex-M4}
+$\vx=(1,2,3)^\T$, $U=\spn\bigl((1,1,0)^\T,(0,1,1)^\T\bigr)$. Ici $\vb_1^\T\vb_2=1\neq0$ : pas de raccourci.
+\[\mB=\sbmat{1&0\\1&1\\0&1},\quad\mB^\T\mB=\sbmat{2&1\\1&2},\quad\mB^\T\vx=\sbmat{3\\5},\quad
+\vlambda=(\mB^\T\mB)^{-1}\mB^\T\vx=\tfrac13\sbmat{2&-1\\-1&2}\sbmat{3\\5}=\tfrac13\sbmat{1\\7}.\]
+Donc $\pi_U(\vx)=\frac13\vb_1+\frac73\vb_2=\frac13(1,8,7)^\T\in U$. Résidu : $\vr=\vx-\pi_U(\vx)=\frac13(2,-2,2)^\T$, avec
+$\vb_1^\T\vr=\frac13(2-2)=0$ et $\vb_2^\T\vr=\frac13(-2+2)=0$ : $\vr\perp U$. Distance : $\norm{\vr}=\frac{2}{\sqrt3}\approx1{,}155$.
+\end{exemple}
+
+\section*{7. Tenseurs et sous-espaces vectoriels (slides 42--44, 48--54)}
+
+\begin{definition}[Tensor, slides 42--44]\label{C1:tensor}
+En deep learning, un \emph{tensor} est un tableau numérique multidimensionnel ; sa \emph{shape} donne la taille de chaque axe :
+scalar $()$ ; vector $(n)$ (embedding) ; matrix $(m,n)$ (dataset, image en niveaux de gris) ; 3D tensor $(H,W,C)$
+(image RGB, $C=3$) ; 4D tensor $(B,H,W,C)$ (mini-batch de $B$ images). Aussi : Transformers $B\times T\times d$, audio $B\times C\times L$.
+\end{definition}
+
+\begin{definition}[Vector subspace, appendice, slides 53--54]\label{C1:subspace}
+$U\subset V$ est un \emph{vector subspace} (sous-espace vectoriel) de $V$ si $U$ est lui-même un espace vectoriel pour les opérations
+de $V$. Test pratique (standard) : $\vzero\in U$ ; $\vx,\vy\in U\Rightarrow\vx+\vy\in U$ ; $\vx\in U,\lambda\in\R\Rightarrow\lambda\vx\in U$.
+Les solutions de $\mA\vx=\vzero$ forment un sous-espace de $\R^n$ ; celles de $\mA\vx=\vb$ avec $\vb\neq\vzero$ \textbf{non}
+($\vzero$ n'est pas solution). Une intersection de sous-espaces est un sous-espace. Dans $\R^2$ : $\{\vzero\}$ et une droite passant par
+$\vzero$ sont des sous-espaces ; un carré, une droite ne passant pas par $\vzero$, un double cône n'en sont pas.
+\end{definition}
+
+\section*{Questions de révision (Quick Check, slide 47)}
+
+\begin{enumerate}
+  \item \textbf{What is the shape of $(m\times n)(n\times k)$?} $m\times k$ : les dimensions intérieures $n$ coïncident et disparaissent (\ref{C1:produit}).
+  \item \textbf{Why is $\mA\mB$ generally different from $\mB\mA$?} Composer deux transformations dépend de l'ordre
+  ($\mA\mB\vx$ : $\mB$ d'abord) ; $\mB\mA$ peut même ne pas exister ou changer de taille (\ref{C1:ex-produit}).
+  \item \textbf{What does $\vx^\T\vy=0$ mean geometrically?} Les deux vecteurs sont orthogonaux :
+  $\cos\omega=0$, angle droit ; aucun n'a de composante dans la direction de l'autre (\ref{C1:cos}).
+  \item \textbf{Difference between Euclidean distance and cosine similarity?} $\norm{\vx-\vy}_2$ compare des \emph{positions} (dépend des longueurs, vérifie
+  les axiomes d'une distance) ; la cosine similarity compare des \emph{directions} (dans $[-1,1]$, inchangée si l'on multiplie un
+  vecteur par un réel $>0$, pas une distance).
+  \item \textbf{Why is $\vx-\pi_U(\vx)$ orthogonal to the projection subspace?} $\pi_U(\vx)$ est le point de $U$ le plus proche de
+  $\vx$, ce qui équivaut à $\mB^\T(\vx-\pi_U(\vx))=\vzero$ : si le résidu avait une composante dans $U$, on pourrait la retirer et
+  se rapprocher encore de $\vx$ (\ref{C1:proj-U}).
+  \item \textbf{Shape of a batch of 64 RGB images of size $224\times224$?} $(B,H,W,C)=(64,224,224,3)$ avec la convention du cours
+  (\ref{C1:tensor}) ; hors cours : $(64,3,224,224)$ en PyTorch.
+\end{enumerate}
+
+\begin{piege}
+\begin{itemize}
+  \item \textbf{Dimensions et ordre} : vérifier $(m\times n)(n\times k)$ avant tout produit ; $\vb^\T\vx$ est un nombre, $\vb\vb^\T$
+  une matrice ; $\mA\mB\neq\mB\mA$ ; $(\mA\mB)^\T=\mB^\T\mA^\T$ ; dans $\mA\mB\vx$, c'est $\mB$ qui agit en premier.
+  \item \textbf{Rank--nullity} : la somme vaut $n$, le nombre de \emph{colonnes}, pas de lignes. $\ker(\Phi)\subset\R^n$ (départ),
+  $\Ima(\Phi)\subset\R^m$ (arrivée). $\ker(\Phi)=\{\vzero\}$ est de dimension $0$, pas $1$. L'image est un span de colonnes de
+  $\mA_\Phi$ \emph{d'origine}, pas de la matrice échelonnée.
+  \item \textbf{Projection} : diviser par $\vb^\T\vb=\norm{\vb}^2$, pas par $\norm{\vb}$. Sommer les projections sur chaque $\vb_i$
+  n'est correct que si les $\vb_i$ sont orthogonaux ; sinon passer par $(\mB^\T\mB)^{-1}$ (dans l'exemple~\ref{C1:ex-M4}, la somme
+  naïve donnerait $(1{,}5\,;\,4\,;\,2{,}5)$ : faux).
+  \item L'angle et la cosine similarity ne sont définis que pour des vecteurs \emph{non nuls}.
+\end{itemize}
+\end{piege}
+
+\begin{liens}
+\begin{itemize}
+  \item \textbf{C2} : SVD de la même $\mA_\Phi$ (suite de l'exercice~1 des annales) ; rank $=$ nombre de singular values non nulles ;
+  déterminant.
+  \item \textbf{C3} : couche $\vz=\mW\vx+\vb$ (\ref{C1:affine}) ; les dimensions d'un Jacobian se contrôlent comme celles d'un produit
+  (\ref{C1:produit}).
+  \item \textbf{C4} : $\norm{\vw}_2^2=\vw^\T\vw$, hyperplan $\vw^\T\vx+b=0$. \textbf{C8} : la PCA est une projection orthogonale
+  (\ref{C1:proj-U}).
+\end{itemize}
+\end{liens}
+
+\end{document}

@@ -1,0 +1,348 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+
+% ---------- Macros locales au corrigé --------------------------
+\newtcolorbox{resultat}{enhanced,breakable,sharp corners,boxrule=0.5pt,colback=white,colframe=black,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newcommand{\question}[2]{\par\medskip\noindent\textbf{\ifx\relax#1\relax Question.\else Question~#1.\fi}~\textit{#2}\par\smallskip}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\Urg}{\text{Urgent}}
+\newcommand{\Nor}{\text{Normal}}
+
+\begin{document}
+\fiche{GMMc}{Corrigé du lab GMM}{One EM iteration by hand, and a Naive Bayes example}
+
+\textit{À lire après avoir cherché les exercices de la fiche GMM (mêmes numéros). Renvois : « C5.20 » = fiche C5, énoncé n°20.
+Les valeurs affichées sont arrondies à 4 chiffres significatifs ; les calculs sont menés sans arrondi intermédiaire, de sorte
+que le dernier chiffre peut différer d'une unité si l'on recalcule à partir des valeurs arrondies.}
+
+\medskip
+\textbf{Données des exercices 1 à 3.} Points $x_1=0$, $x_2=1$, $x_3=2$, $x_4=4$, $x_5=5$ ($N=5$) ; $K=2$ components ;
+paramètres initiaux $\mu_1=1$, $\mu_2=3$, $\sigma_1^2=\sigma_2^2=1$, $\pi_1=\pi_2=\frac12$.
+
+% =================================================================
+\begin{exo}[E-step : responsibilities]
+\question{}{Calculer les responsibilities $r_{nk}$ des cinq points avec les paramètres initiaux, puis $N_1$ et $N_2$.}
+
+La responsibility du component $k$ pour le point $x_n$ est le posterior donné par Bayes' rule (C5.20), avec le prior $\pi_k$ et
+la likelihood gaussienne (C5.16) :
+\[r_{nk}=\frac{a_{nk}}{a_{n1}+a_{n2}},\qquad a_{nk}=\pi_k\,\Nc(x_n\,|\,\mu_k,\sigma_k^2),\qquad
+\Nc(x\,|\,\mu,\sigma^2)=\frac1{\sigma\sqrt{2\pi}}\,e^{-(x-\mu)^2/2\sigma^2}.\]
+Le dénominateur $p(x_n)=a_{n1}+a_{n2}$ est la densité du mélange au point $x_n$ (C5.19).
+
+\emph{Calcul détaillé pour $x_2=1$.} Ici $\sigma_1=\sigma_2=1$ et $\frac1{\sqrt{2\pi}}\approx0{,}3989$.
+\begin{align*}
+\Nc(1\,|\,1,1)&=0{,}3989\,e^{-(1-1)^2/2}=0{,}3989,\\
+\Nc(1\,|\,3,1)&=0{,}3989\,e^{-(1-3)^2/2}=0{,}3989\,e^{-2}\approx0{,}05399,\\
+a_{21}&=\tfrac12\times0{,}3989\approx0{,}1995,\\
+a_{22}&=\tfrac12\times0{,}05399\approx0{,}02700,\\
+p(x_2)&=0{,}1995+0{,}02700\approx0{,}2265,\\
+r_{21}&=\frac{0{,}1995}{0{,}2265}\approx0{,}8808,\qquad r_{22}=\frac{0{,}02700}{0{,}2265}\approx0{,}1192.
+\end{align*}
+
+\emph{Tableau complet.} Le même calcul pour chaque point donne :
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{cc|cc|cc|c|cc}
+\toprule
+$n$&$x_n$&$\Nc(x_n|1,1)$&$\Nc(x_n|3,1)$&$a_{n1}$&$a_{n2}$&$p(x_n)$&$r_{n1}$&$r_{n2}$\\\midrule
+1&0&$0{,}2420$&$0{,}004432$&$0{,}1210$&$0{,}002216$&$0{,}1232$&$0{,}9820$&$0{,}0180$\\
+2&1&$0{,}3989$&$0{,}05399$&$0{,}1995$&$0{,}02700$&$0{,}2265$&$0{,}8808$&$0{,}1192$\\
+3&2&$0{,}2420$&$0{,}2420$&$0{,}1210$&$0{,}1210$&$0{,}2420$&$0{,}5000$&$0{,}5000$\\
+4&4&$0{,}004432$&$0{,}2420$&$0{,}002216$&$0{,}1210$&$0{,}1232$&$0{,}0180$&$0{,}9820$\\
+5&5&$0{,}0001338$&$0{,}05399$&$0{,}0000669$&$0{,}02700$&$0{,}02706$&$0{,}0025$&$0{,}9975$\\\midrule
+\multicolumn{7}{r|}{$N_k=\sum_nr_{nk}$}&$2{,}3833$&$2{,}6167$\\\bottomrule
+\end{tabular}
+\end{center}
+
+Chaque ligne vérifie $r_{n1}+r_{n2}=1$. Les $N_k$ sont les sommes des colonnes (C5.22, étape S2) :
+\begin{align*}
+N_1&=0{,}9820+0{,}8808+0{,}5000+0{,}0180+0{,}0025\approx2{,}383,\\
+N_2&=0{,}0180+0{,}1192+0{,}5000+0{,}9820+0{,}9975\approx2{,}617,
+\end{align*}
+et $N_1+N_2=5=N$.
+
+\begin{resultat}
+$r_{n1}=(0{,}9820;\ 0{,}8808;\ 0{,}5000;\ 0{,}0180;\ 0{,}0025)$, $r_{n2}=1-r_{n1}$ ; $N_1\approx2{,}383$, $N_2\approx2{,}617$.
+\end{resultat}
+
+Interprétation : les points $0$ et $1$ sont attribués presque sûrement au component 1, les points $4$ et $5$ au component 2 ;
+le point $2$, à égale distance des deux moyennes, est partagé moitié-moitié (soft assignment).
+\end{exo}
+
+% =================================================================
+\begin{exo}[M-step : nouveaux paramètres]
+\question{}{Avec les $r_{nk}$ de l'exercice 1, calculer les nouveaux $\mu_k$, $\sigma_k^2$ et $\pi_k$.}
+
+La M-step est un MLE gaussien pondéré par les responsibilities (C5.22, étape S3). En dimension 1 :
+\[\mu_k=\frac{\sum_nr_{nk}x_n}{N_k},\qquad
+\sigma_k^2=\frac{\sum_nr_{nk}(x_n-\mu_k)^2}{N_k}=\frac{\sum_nr_{nk}x_n^2}{N_k}-\mu_k^2,\qquad
+\pi_k=\frac{N_k}{N}.\]
+La seconde écriture de $\sigma_k^2$ s'obtient en développant le carré, avec le nouveau $\mu_k$.
+
+\emph{Sommes pondérées.}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{cc|ccc|ccc}
+\toprule
+$n$&$x_n$&$r_{n1}$&$r_{n1}x_n$&$r_{n1}x_n^2$&$r_{n2}$&$r_{n2}x_n$&$r_{n2}x_n^2$\\\midrule
+1&0&$0{,}9820$&$0$&$0$&$0{,}0180$&$0$&$0$\\
+2&1&$0{,}8808$&$0{,}8808$&$0{,}8808$&$0{,}1192$&$0{,}1192$&$0{,}1192$\\
+3&2&$0{,}5000$&$1{,}0000$&$2{,}0000$&$0{,}5000$&$1{,}0000$&$2{,}0000$\\
+4&4&$0{,}0180$&$0{,}0719$&$0{,}2878$&$0{,}9820$&$3{,}9281$&$15{,}7122$\\
+5&5&$0{,}0025$&$0{,}0124$&$0{,}0618$&$0{,}9975$&$4{,}9876$&$24{,}9382$\\\midrule
+\multicolumn{2}{c|}{Somme}&$2{,}3833$&$1{,}9651$&$3{,}2304$&$2{,}6167$&$10{,}0349$&$42{,}7696$\\\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{Moyennes.}
+\begin{align*}
+\mu_1&=\frac{\sum_nr_{n1}x_n}{N_1}=\frac{1{,}9651}{2{,}3833}\approx0{,}8245,\\
+\mu_2&=\frac{\sum_nr_{n2}x_n}{N_2}=\frac{10{,}0349}{2{,}6167}\approx3{,}8349.
+\end{align*}
+
+\emph{Variances} (avec les nouvelles moyennes).
+\begin{align*}
+\sigma_1^2&=\frac{\sum_nr_{n1}x_n^2}{N_1}-\mu_1^2=\frac{3{,}2304}{2{,}3833}-0{,}8245^2\approx1{,}3554-0{,}6799\approx0{,}6756,\\
+\sigma_2^2&=\frac{\sum_nr_{n2}x_n^2}{N_2}-\mu_2^2=\frac{42{,}7696}{2{,}6167}-3{,}8349^2\approx16{,}3447-14{,}7064\approx1{,}638.
+\end{align*}
+
+\emph{Poids.}
+\begin{align*}
+\pi_1&=\frac{N_1}{N}=\frac{2{,}3833}{5}\approx0{,}4767,\\
+\pi_2&=\frac{N_2}{N}=\frac{2{,}6167}{5}\approx0{,}5233.
+\end{align*}
+On a bien $\pi_1+\pi_2=1$.
+
+\begin{resultat}
+$\mu_1\approx0{,}825$, $\mu_2\approx3{,}835$ ; \quad$\sigma_1^2\approx0{,}676$, $\sigma_2^2\approx1{,}638$ ;\quad
+$\pi_1\approx0{,}477$, $\pi_2\approx0{,}523$.
+\end{resultat}
+
+Interprétation : les moyennes s'écartent ($1\to0{,}82$ et $3\to3{,}83$) pour se rapprocher des deux groupes $\{0,1,2\}$ et
+$\{4,5\}$. Le component 2 s'élargit ($\sigma_2^2>1$) : il porte encore la moitié du point $x_3=2$ et une part du point $x_2=1$, loin de sa
+moyenne.
+\end{exo}
+
+% =================================================================
+\begin{exo}[Log-likelihood avant et après ; \code{predict\_proba} et \code{predict}]
+\question{a}{Calculer la log-likelihood $\ell=\sum_n\ln p(x_n)$ avec les paramètres initiaux.}
+
+Par indépendance des points (i.i.d.), la log-likelihood du mélange est (C5.22)
+\[\ell(\bm\theta)=\sum_{n=1}^N\ln p(x_n\,|\,\bm\theta),\qquad p(x_n\,|\,\bm\theta)=\sum_{k=1}^2\pi_k\,\Nc(x_n\,|\,\mu_k,\sigma_k^2).\]
+Les $p(x_n)$ sont les dénominateurs de l'exercice 1 :
+\begin{align*}
+\ell_0&=\ln0{,}1232+\ln0{,}2265+\ln0{,}2420+\ln0{,}1232+\ln0{,}02706\\
+&\approx-2{,}094-1{,}485-1{,}419-2{,}094-3{,}610\\
+&\approx-10{,}70.
+\end{align*}
+
+\begin{resultat}
+$\ell_0\approx-10{,}70$.
+\end{resultat}
+
+\question{b}{La recalculer avec les paramètres de l'exercice 2 et comparer.}
+
+Les variances diffèrent maintenant : chaque component a son préfacteur $\frac1{\sigma_k\sqrt{2\pi}}$.
+\begin{align*}
+\frac1{\sigma_1\sqrt{2\pi}}&=\frac{0{,}3989}{\sqrt{0{,}6756}}\approx0{,}4854,\\
+\frac1{\sigma_2\sqrt{2\pi}}&=\frac{0{,}3989}{\sqrt{1{,}638}}\approx0{,}3117.
+\end{align*}
+Pour chaque point, on calcule l'exposant $e_{nk}=-\dfrac{(x_n-\mu_k)^2}{2\sigma_k^2}$, la densité
+$\Nc_{nk}=\dfrac{e^{e_{nk}}}{\sigma_k\sqrt{2\pi}}$, puis $p(x_n)=\pi_1\Nc_{n1}+\pi_2\Nc_{n2}$ avec $\pi_1=0{,}4767$ et $\pi_2=0{,}5233$.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{cc|cc|cc|cc}
+\toprule
+$n$&$x_n$&$e_{n1}$&$e_{n2}$&$\Nc_{n1}$&$\Nc_{n2}$&$p(x_n)$&$\ln p(x_n)$\\\midrule
+1&0&$-0{,}503$&$-4{,}489$&$0{,}2935$&$0{,}003503$&$0{,}1417$&$-1{,}954$\\
+2&1&$-0{,}023$&$-2{,}453$&$0{,}4744$&$0{,}02682$&$0{,}2402$&$-1{,}426$\\
+3&2&$-1{,}023$&$-1{,}028$&$0{,}1746$&$0{,}1115$&$0{,}1416$&$-1{,}955$\\
+4&4&$-7{,}463$&$-0{,}008$&$0{,}0002786$&$0{,}3091$&$0{,}1619$&$-1{,}821$\\
+5&5&$-12{,}90$&$-0{,}414$&$1{,}2\cdot10^{-6}$&$0{,}2060$&$0{,}1078$&$-2{,}228$\\\bottomrule
+\end{tabular}
+\end{center}
+
+Par exemple, pour $x_1=0$ :
+\begin{align*}
+e_{11}&=-\frac{(0-0{,}8245)^2}{2\times0{,}6756}\approx-0{,}503,\\
+\Nc_{11}&=0{,}4854\,e^{-0{,}503}\approx0{,}2935,\\
+p(x_1)&=0{,}4767\times0{,}2935+0{,}5233\times0{,}003503\approx0{,}1417.
+\end{align*}
+En sommant la dernière colonne :
+\begin{align*}
+\ell_1&\approx-1{,}954-1{,}426-1{,}955-1{,}821-2{,}228\\
+&\approx-9{,}384.
+\end{align*}
+
+\begin{resultat}
+$\ell_1\approx-9{,}38>\ell_0\approx-10{,}70$ : une itération d'EM a augmenté la log-likelihood (de $1{,}32$).
+\end{resultat}
+
+C'est la propriété de C5.22 : une itération ne fait jamais décroître la likelihood. Elle porte sur la \emph{somme} : la densité du
+point $x_3=2$ a baissé ($0{,}2420\to0{,}1416$), ce que compensent largement les quatre autres points. La figure montre la
+densité du mélange avant et après l'itération.
+
+\begin{center}
+{\shorthandoff{;:!?}%
+\begin{tikzpicture}
+\begin{axis}[width=0.78\linewidth,height=4.6cm,domain=-3:8,samples=120,xmin=-3,xmax=8,ymin=0,ymax=0.36,
+  xlabel={$x$},ylabel={$p(x)$},legend style={font=\footnotesize,at={(0.98,0.95)},anchor=north east},
+  tick label style={font=\footnotesize},label style={font=\footnotesize},
+  /pgf/number format/use comma]
+\addplot[blue,dashed,thick]{0.5*exp(-(x-1)^2/2)/sqrt(2*pi)+0.5*exp(-(x-3)^2/2)/sqrt(2*pi)};
+\addlegendentry{avant ($\ell_0\approx-10{,}70$)}
+\addplot[red,thick]{0.4767*exp(-(x-0.8245)^2/(2*0.6756))/sqrt(2*pi*0.6756)+0.5233*exp(-(x-3.8349)^2/(2*1.6382))/sqrt(2*pi*1.6382)};
+\addlegendentry{après ($\ell_1\approx-9{,}38$)}
+\addplot[only marks,mark=*,mark size=2pt,black] coordinates {(0,0.012) (1,0.012) (2,0.012) (4,0.012) (5,0.012)};
+\addlegendentry{données}
+\end{axis}
+\end{tikzpicture}}
+\end{center}
+
+\question{c}{Avec ces nouveaux paramètres, calculer les responsibilities d'un nouveau point $x=3$ et le cluster prédit.}
+
+C'est une E-step sur un seul point (C5.20). La fonction \code{predict\_proba} du lab calcule les numérateurs
+$a_k=\pi_k\,\Nc(x\,|\,\mu_k,\sigma_k^2)$ ; \code{predict} renvoie l'indice du plus grand.
+\begin{align*}
+\Nc(3\,|\,\mu_1,\sigma_1^2)&=0{,}4854\,\exp\Bigl(-\frac{(3-0{,}8245)^2}{2\times0{,}6756}\Bigr)=0{,}4854\,e^{-3{,}503}\approx0{,}01462,\\
+\Nc(3\,|\,\mu_2,\sigma_2^2)&=0{,}3117\,\exp\Bigl(-\frac{(3-3{,}8349)^2}{2\times1{,}638}\Bigr)=0{,}3117\,e^{-0{,}2127}\approx0{,}2520,\\
+a_1&=0{,}4767\times0{,}01462\approx0{,}00697,\\
+a_2&=0{,}5233\times0{,}2520\approx0{,}1319,\\
+p(3)&=a_1+a_2\approx0{,}1388,\\
+r_1&=\frac{0{,}00697}{0{,}1388}\approx0{,}050,\qquad r_2=\frac{0{,}1319}{0{,}1388}\approx0{,}950.
+\end{align*}
+
+\begin{resultat}
+$\pi_k\Nc$ : $(0{,}00697;\ 0{,}1319)$ ; responsibilities $\bm r\approx(0{,}050;\ 0{,}950)$ ; cluster prédit : le component 2.
+\end{resultat}
+
+Avec les paramètres initiaux, le raccourci de l'exercice 1 aurait donné $r_2=1-\frac1{1+e^{2}}\approx0{,}881$ : la décision est
+la même, et elle est plus nette après l'itération.
+\end{exo}
+
+% =================================================================
+\begin{exo}[Naive Bayes, zero count et Laplace smoothing (hors lab)]
+\textbf{Données.} Six tickets, trois features binaires ($x_1$ : « down », $x_2$ : « error », $x_3$ : « please »).
+
+\begin{center}
+\begin{tabular}{ccccl}
+\toprule
+Ticket&$x_1$ (down)&$x_2$ (error)&$x_3$ (please)&Label\\\midrule
+1&1&1&0&Urgent\\
+2&1&0&0&Urgent\\
+3&1&1&1&Urgent\\
+4&0&1&0&Urgent\\
+5&0&0&1&Normal\\
+6&0&1&1&Normal\\\bottomrule
+\end{tabular}
+\end{center}
+
+\question{a}{Priors et entropie de la distribution des classes (en bits).}
+
+Le prior d'une classe est sa fréquence dans les données (C5.12) : $p(y)=N_y/N$, avec $N=6$, $N_{\Urg}=4$ et $N_{\Nor}=2$.
+\begin{align*}
+P(\Urg)&=\frac46=\frac23\approx0{,}667,\\
+P(\Nor)&=\frac26=\frac13\approx0{,}333.
+\end{align*}
+Entropie de cette distribution (fiche C7), en bits donc avec $\log_2$ :
+\begin{align*}
+H&=-\sum_yp(y)\log_2p(y)\\
+&=-\frac23\log_2\frac23-\frac13\log_2\frac13\\
+&\approx\frac23\times0{,}5850+\frac13\times1{,}5850\\
+&\approx0{,}918.
+\end{align*}
+
+\begin{resultat}
+$P(\Urg)=\frac23$, $P(\Nor)=\frac13$ ; $H\approx0{,}918$ bit.
+\end{resultat}
+
+Interprétation : l'entropie est un peu inférieure à 1 bit, sa valeur maximale pour deux classes, car les classes ne sont pas
+équiprobables.
+
+\question{b}{Table des likelihoods $P(x_i=1\,|\,\text{classe})$.}
+
+Pour chaque classe, on ne regarde que ses lignes et on compte les $1$ de chaque colonne : $p(x_i=1|y)=N_{iy}/N_y$ (C5.12).
+Tickets Urgent (1 à 4) : trois « down », trois « error », un « please ». Tickets Normal (5 et 6) : aucun « down », un « error »,
+deux « please ».
+
+\begin{resultat}
+\centering
+\begin{tabular}{lccc}
+&$x_1$ (down)&$x_2$ (error)&$x_3$ (please)\\\midrule
+$P(x_i=1\,|\,\Urg)$&$\frac34$&$\frac34$&$\frac14$\\[3pt]
+$P(x_i=1\,|\,\Nor)$&$\frac02=0$&$\frac12$&$\frac22=1$
+\end{tabular}
+\end{resultat}
+
+\question{c}{Classer $\vx=(0,1,1)$ et donner le posterior.}
+
+Sous l'hypothèse naïve (C5.12), le score d'une classe est $s(y)=p(y)\prod_ip(x_i|y)$, où le facteur d'une feature absente
+($x_i=0$) est $1-p(x_i=1|y)$. Ici $x_1=0$, $x_2=1$, $x_3=1$.
+\begin{align*}
+s(\Urg)&=P(\Urg)\,\bigl(1-P(x_1{=}1|\Urg)\bigr)\,P(x_2{=}1|\Urg)\,P(x_3{=}1|\Urg)\\
+&=\frac23\times\frac14\times\frac34\times\frac14=\frac1{32}\approx0{,}0313,\\
+s(\Nor)&=P(\Nor)\,\bigl(1-P(x_1{=}1|\Nor)\bigr)\,P(x_2{=}1|\Nor)\,P(x_3{=}1|\Nor)\\
+&=\frac13\times1\times\frac12\times1=\frac16\approx0{,}1667.
+\end{align*}
+Comme $s(\Nor)>s(\Urg)$, la classe prédite est Normal. Le posterior s'obtient en normalisant (Bayes' rule, C5.7) :
+\begin{align*}
+P(\Nor\,|\,\vx)&=\frac{s(\Nor)}{s(\Nor)+s(\Urg)}\\
+&=\frac{1/6}{1/6+1/32}=\frac{16/96}{19/96}=\frac{16}{19}\approx0{,}842.
+\end{align*}
+
+\begin{resultat}
+$\vx=(0,1,1)$ est classé \textbf{Normal} ; $P(\Nor\,|\,\vx)=\frac{16}{19}\approx0{,}842$ et $P(\Urg\,|\,\vx)=\frac3{19}\approx0{,}158$.
+\end{resultat}
+
+\question{d}{Classer $\vx=(1,0,1)$ ; que se passe-t-il ?}
+
+Ici $x_1=1$, $x_2=0$, $x_3=1$.
+\begin{align*}
+s(\Urg)&=P(\Urg)\,P(x_1{=}1|\Urg)\,\bigl(1-P(x_2{=}1|\Urg)\bigr)\,P(x_3{=}1|\Urg)\\
+&=\frac23\times\frac34\times\frac14\times\frac14=\frac1{32}\approx0{,}0313,\\
+s(\Nor)&=P(\Nor)\,P(x_1{=}1|\Nor)\,\bigl(1-P(x_2{=}1|\Nor)\bigr)\,P(x_3{=}1|\Nor)\\
+&=\frac13\times0\times\frac12\times1=0.
+\end{align*}
+
+\begin{resultat}
+$\vx=(1,0,1)$ est classé \textbf{Urgent}, avec $P(\Urg\,|\,\vx)=\dfrac{1/32}{1/32+0}=1$.
+\end{resultat}
+
+Ce qui se passe : c'est un \emph{zero count} (C5.14). Le mot « down » n'apparaît dans aucun des deux tickets Normal, donc
+$P(x_1{=}1|\Nor)=0$ annule tout le produit : la classe Normal est éliminée quoi que disent les autres features, alors que
+« please » est ici en faveur de Normal. Une certitude de $100\,\%$ fondée sur deux tickets n'est pas raisonnable.
+
+\question{e}{Refaire (d) avec le Laplace smoothing et donner le posterior.}
+
+Le Laplace smoothing ajoute 1 à chaque compte (C5.14) : $p(x_i=1|y)=\dfrac{N_{iy}+1}{N_y+2}$. Les priors ne changent pas.
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+&$x_1$ (down)&$x_2$ (error)&$x_3$ (please)\\\midrule
+$P(x_i=1\,|\,\Urg)$&$\frac{3+1}{4+2}=\frac23$&$\frac{3+1}{4+2}=\frac23$&$\frac{1+1}{4+2}=\frac13$\\[4pt]
+$P(x_i=1\,|\,\Nor)$&$\frac{0+1}{2+2}=\frac14$&$\frac{1+1}{2+2}=\frac12$&$\frac{2+1}{2+2}=\frac34$\\\bottomrule
+\end{tabular}
+\end{center}
+
+Pour $\vx=(1,0,1)$ :
+\begin{align*}
+s(\Urg)&=\frac23\times\frac23\times\Bigl(1-\frac23\Bigr)\times\frac13=\frac4{81}\approx0{,}0494,\\
+s(\Nor)&=\frac13\times\frac14\times\Bigl(1-\frac12\Bigr)\times\frac34=\frac1{32}\approx0{,}0313,\\
+P(\Urg\,|\,\vx)&=\frac{s(\Urg)}{s(\Urg)+s(\Nor)}=\frac{4/81}{4/81+1/32}=\frac{128}{209}\approx0{,}612.
+\end{align*}
+
+\begin{resultat}
+Avec le smoothing, $\vx=(1,0,1)$ reste classé \textbf{Urgent}, mais $P(\Urg\,|\,\vx)=\frac{128}{209}\approx0{,}612$ au lieu de $1$.
+\end{resultat}
+
+Interprétation : la décision est la même, mais plus aucune likelihood ne vaut $0$ ou $1$ ; la classe Normal garde une
+probabilité de $0{,}39$, ce qui reflète mieux le peu de données.
+\end{exo}
+
+\end{document}

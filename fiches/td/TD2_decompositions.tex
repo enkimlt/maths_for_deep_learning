@@ -1,0 +1,190 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+% ---------- Macros locales -------------------------------------
+\newcommand{\hA}{\hat{\mA}}
+\newcommand{\pmat}[1]{\begin{pmatrix}#1\end{pmatrix}}
+\newcommand{\sm}[1]{\left(\begin{smallmatrix}#1\end{smallmatrix}\right)}
+% Le TD2 n'a pas d'exercices numérotés : un « Warm-up », un « Exercise » en six questions, puis le lab.
+\newcommand{\partie}[1]{\par\medskip\noindent{\large\bfseries #1}\par\nopagebreak\smallskip}
+\newcommand{\code}[1]{{\NoAutoSpacing\texttt{#1}}}
+\newcommand{\qtd}[2]{\par\smallskip\noindent\textbf{Question~#1.}~\textit{#2}\par\nopagebreak}
+\begin{document}
+\fiche{TD2}{Décompositions de matrices}{Matrix decomposition}
+
+\textit{À lire avant de chercher le TD. Renvois : « C2.11 » = fiche C2, énoncé n°11 ; « méthode SVD » = encadré
+« SVD à la main d'une petite matrice » de la fiche C2. Fiches associées : \textbf{C2} (et C1 pour kernel, rank,
+orthogonalité). Sources : TD2 (Exercise Session 2) ; lab « Matrix approximation using SVD » (notebook TP-SVD).}
+
+% =================================================================
+\partie{Warm-up -- $\mA=\sm{2&0\\0&1}$}
+
+\outils Eigenvector $=$ direction conservée par $\mA$ (C2.2) ; lectures géométriques (C2.5) ; $\abs{\det\mA}$ $=$ facteur
+d'aire (C2.1).
+
+\meth Les colonnes de $\mA$ sont les images des vecteurs de base : $\mA\bm{e}_1$ et $\mA\bm{e}_2$. Pour une matrice
+diagonale, les axes sont les eigendirections et les coefficients diagonaux sont les eigenvalues. L'image du carré unité
+est le parallélogramme construit sur $\mA\bm{e}_1$ et $\mA\bm{e}_2$.
+
+\rep (« Quick answer » de l'énoncé) 1.~Les axes $x$ et $y$ (eigenvalues $2$ et $1$). 2.~La direction $x$, facteur $2$.
+3.~Le rectangle $[0,2]\times[0,1]$, d'aire $2=\det\mA$.
+
+% =================================================================
+\partie{Exercice -- $\mA=\sm{3&2&2\\2&3&-2}$ : de $\mA^\T\mA$ à la SVD}
+
+Les six questions déroulent exactement la méthode SVD de la fiche C2 sur une matrice $2\times3$ ($m=2$, $n=3$).
+
+\qtd{1}{Compute the symmetric matrix $\mS=\mA^\T\mA$.}
+\outils $\mA^\T\mA$ est symétrique positive semidefinite (C2.10) ; méthode SVD, étape 1.
+
+\meth $\mS$ est de taille $n\times n=3\times3$ et $s_{ij}$ est le produit scalaire des colonnes $i$ et $j$ de $\mA$. Par
+symétrie, six coefficients suffisent (trois diagonaux, trois au-dessus).
+
+\rep $\mS=\pmat{13&12&2\\12&13&-2\\2&-2&8}$.
+
+\qtd{2}{Compute the eigenvalues of $\mS$.}
+\outils Characteristic equation $\det(\mS-\lambda\mI)=0$, $\sum\lambda_i=\tr(\mS)$, $\prod\lambda_i=\det(\mS)$ (C2.3) ;
+opérations sur les lignes (C2.1) ; eigenvalues de $\mA^\T\mA$ toutes $\ge0$ (C2.10).
+
+\meth Determinant $3\times3$ : avant de développer, faire apparaître un facteur commun par une opération sur les lignes
+(ici $L_1\leftarrow L_1+L_2$), le sortir, puis développer. Ce qu'on peut prévoir : $\mA$ n'a que deux lignes, donc
+$\rk\mS\le2$ et $0$ est une eigenvalue ; les deux autres ont pour somme $\tr(\mS)=34$.
+
+\indic Contrôle rapide (hors cours, C2.16) : les eigenvalues non nulles de $\mS$ sont celles de
+$\mA\mA^\T=\sm{17&8\\8&17}$, qui est $2\times2$.
+
+\rep $\lambda_1=25$, $\lambda_2=9$, $\lambda_3=0$.
+
+\qtd{3}{For each eigenvalue, compute the eigenspace and give its dimension.}
+\outils $E_\lambda=\ker(\mS-\lambda\mI)$ (C2.2) ; calcul d'un kernel par élimination (voir C1) ; eigenvectors d'une matrice
+symétrique pour des eigenvalues différentes : orthogonaux (C2.8).
+
+\meth Pour chaque $\lambda$, résoudre le système $(\mS-\lambda\mI)\vx=\vzero$ : une équation est toujours redondante.
+Pour $\lambda=0$, on peut résoudre $\mA\vx=\vzero$ à la place (deux équations), car $\ker\mA^\T\mA=\ker\mA$.
+Contrôle : les trois vecteurs trouvés doivent être orthogonaux deux à deux.
+
+\rep $E_{25}=\spn\bigl[\sm{1\\1\\0}\bigr]$, $E_9=\spn\bigl[\sm{1\\-1\\4}\bigr]$, $E_0=\spn\bigl[\sm{2\\-2\\-1}\bigr]$ ;
+chacun de dimension $1$.
+
+\qtd{4}{Is $\mS$ diagonalizable? Give $\mV$ and $\mD$ such that $\mS=\mV\mD\mV^\T$, with $\lambda_1\ge\lambda_2\ge\lambda_3$.}
+\outils Spectral theorem (C2.8) ; critère des $n$ eigenvalues distinctes (C2.7) ; exemple C2.9.
+
+\meth $\mS$ symétrique : diagonalisable dans une base orthonormale. \textbf{Normaliser} chaque eigenvector de la
+question 3 (diviser par sa norme), les ranger en colonnes de $\mV$ dans l'ordre $\lambda_1\ge\lambda_2\ge\lambda_3$,
+et mettre les eigenvalues sur la diagonale de $\mD$ dans le même ordre. $\mV$ est alors orthogonale : $\mV^{-1}=\mV^\T$.
+
+\rep $\mD=\diag(25,9,0)$ et $\mV=\pmat{\frac1{\sqrt2}&\frac1{3\sqrt2}&\frac23\\[2pt]\frac1{\sqrt2}&-\frac1{3\sqrt2}&-\frac23\\[2pt]0&\frac4{3\sqrt2}&-\frac13}$
+(chaque colonne est définie au signe près).
+
+\qtd{5}{Deduce the SVD $\mA=\mU\mSigma\mV^\T$, using $\vu_i=\mA\vv_i/\sqrt{\lambda_i}$ for $1\le i\le r$.}
+\outils SVD, $\sigma_i=\sqrt{\lambda_i}$ et $\vu_i=\mA\vv_i/\sigma_i$ (C2.11) ; méthode SVD, étapes 3 à 7 ;
+$r=\rk\mA$ $=$ nombre de $\sigma_i>0$ (C2.17) ; exemples C2.12 et C2.14.
+
+\meth $\mSigma$ a la taille de $\mA$ ($2\times3$) : $\sigma_1,\sigma_2$ sur la diagonale, une troisième colonne nulle.
+$\mV$ est celle de la question 4. Ici $r=2=m$ : $\vu_1,\vu_2$ remplissent déjà $\mU$ ($2\times2$), rien à compléter ;
+$\vv_3$ (pour $\sigma_3=0$) n'a pas de $\vu$ associé. Contrôles : $\vu_1\perp\vu_2$ ; $\sum\sigma_i^2=\sum a_{ij}^2=34$
+(C2.16) ; refaire le produit $\mU\mSigma\mV^\T$.
+
+\rep $\sigma_1=5$, $\sigma_2=3$, $\mSigma=\pmat{5&0&0\\0&3&0}$, $\mU=\dfrac1{\sqrt2}\pmat{1&1\\1&-1}$, et $\mV$ de la question 4.
+
+\qtd{6}{Find the best rank-1 approximation of $\mA$.}
+\outils Truncated SVD (C2.19) ; optimalité et erreur $\sigma_{k+1}$ (C2.20) ; exemple C2.21 ; ce qu'on garde et ce qu'on
+perd (C2.22).
+
+\meth $\hA_1=\sigma_1\vu_1\vv_1^\T$ : un outer product (colonne $\times$ ligne), de même taille que $\mA$. L'erreur en
+spectral norm est la première singular value négligée.
+
+\rep $\hA_1=\pmat{5/2&5/2&0\\5/2&5/2&0}$ ; erreur $\norm{\mA-\hA_1}_2=\sigma_2=3$.
+
+% =================================================================
+\partie{Lab -- Matrix approximation using SVD (notebook TP-SVD)}
+
+À l'examen on n'écrit pas de code : il faut savoir faire à la main, sur une petite matrice, ce que chaque cellule calcule.
+
+\textbf{Partie 1 : la fonction \code{SVD\_analytic(A)}.} C'est la méthode SVD de la fiche C2, étape par étape. La
+colonne de droite donne le calcul à la main sur la matrice du notebook, $\mA=\sm{1&0&1\\-2&1&0}$.
+
+{\small\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Cellule du notebook & Ce qu'elle calcule & À la main\\\midrule
+\code{m, n = A.shape} & taille de $\mA$ & $m=2$, $n=3$\\
+\code{ATA = A.T @ A} & $\mS=\mA^\T\mA$, $n\times n$ & $\sm{5&-2&1\\-2&1&0\\1&0&1}$\\
+\code{np.linalg.eig(ATA)} & eigenvalues et eigenvectors (en colonnes, normalisés) de $\mS$ & $\lambda\in\{6,1,0\}$ (ordre quelconque)\\
+\code{np.argsort(vals)}, puis \code{D} et \code{V} & tri \textbf{décroissant} (argsort trie en croissant : inverser l'ordre) ;
+$\mD=\diag(\lambda_i)$, $\mV=\pmat{\vv_1&\cdots&\vv_n}$ & $\mD=\diag(6,1,0)$ ; $\vv_1=\frac1{\sqrt{30}}\sm{5\\-2\\1}$,
+$\vv_2=\frac1{\sqrt5}\sm{0\\1\\2}$, $\vv_3=\frac1{\sqrt6}\sm{1\\2\\-1}$\\
+\code{Sigma} & $\sqrt{\mD}$ ramenée à la taille $m\times n$ de $\mA$ & $\mSigma=\sm{\sqrt6&0&0\\0&1&0}$\\
+\code{U} & colonnes $\vu_i=\mA\vv_i/\sigma_i$ pour $\sigma_i\neq0$ & $\vu_1=\frac1{\sqrt5}\sm{1\\-2}$, $\vu_2=\frac1{\sqrt5}\sm{2\\1}$\\
+\code{U @ S @ VT} & contrôle : on doit retrouver $\mA$ & $\mU\mSigma\mV^\T=\mA$\\
+\code{np.linalg.svd(A)} & renvoie $\mU$, le \emph{vecteur} des $\sigma_i$ et $\mV^\T$ (déjà transposée) &
+$\sigma=(\sqrt6,1)\approx(2{,}449\,;\,1)$\\\bottomrule
+\end{tabularx}}
+
+\smallskip
+Les signes des colonnes peuvent différer entre deux méthodes ($\vv_i\to-\vv_i$ et $\vu_i\to-\vu_i$, voir méthode SVD) :
+on compare donc les produits $\mU\mSigma\mV^\T$ avec \code{np.allclose}, pas les matrices $\mU$ et $\mV$ une à une.
+
+\textbf{Partie 2 : compression d'une image par truncated SVD.} L'image en niveaux de gris est une matrice
+$m\times n$, de singular values $\sigma_1\ge\sigma_2\ge\cdots$ (le vecteur \code{S}).
+
+{\small\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Cellule du notebook & Ce qu'elle calcule\\\midrule
+\code{img / np.max(img)} & normalisation : tous les coefficients dans $[0,1]$\\
+\code{np.linalg.matrix\_rank(img)} & $\rk$ = nombre de singular values non nulles (C2.17)\\
+\code{info\_retained} & $\mathrm{IR}_k=\dfrac{\sigma_1+\dots+\sigma_k}{\sigma_1+\dots+\sigma_r}\times100\,\%$ (\code{np.cumsum(S) / S.sum()}) : part
+cumulée des singular values gardées avec le rang $k$\\
+\code{img\_compressed} & $\hA_k=\mU_k\mSigma_k\mV_k^\T=\sum_{i\le k}\sigma_i\vu_i\vv_i^\T$ (C2.19) :
+\code{U[:, :k] @ np.diag(S[:k]) @ V[:k, :]} (le \code{V} renvoyé par \code{np.linalg.svd} est déjà $\mV^\T$)\\
+\code{compressing\_rate(A, r)} & nombres stockés ($\mU_r$, les $\sigma_i$, $\mV_r$) divisés par la taille de l'image :
+$\dfrac{r\,(m+n+1)}{m\,n}$ (C2.22)\\\bottomrule
+\end{tabularx}}
+
+% À VÉRIFIER : la cellule markdown du notebook écrit IR_r = sum_{i=1}^{r} S[i] × 100 %, sans diviser par la somme totale.
+% Le code qui suit définit total_S = S.sum() « used to calculate the percentage of cumulative sum » : la formule voulue
+% est donc cumsum(S) / total_S × 100.
+\begin{alerte}
+Le notebook écrit $\mathrm{IR}_r=\sum_{i=1}^rS[i]\times100\,\%$ : il manque la division par la somme de toutes les
+singular values (le code définit bien \code{total\_S = S.sum()} pour cela). La formule à retenir est celle du tableau.
+C'est une définition propre au lab (somme des $\sigma_i$) ; la part « d'énergie » $\sum_{i\le k}\sigma_i^2/\sum_i\sigma_i^2$
+de C2.22 (hors cours) donne un autre pourcentage.
+\end{alerte}
+
+\textbf{Le même calcul à la main} (matrice de la partie 1 : $\sigma_1=\sqrt6$, $\sigma_2=1$, donc $\rk\mA=2$), pour $k=1$.
+\begin{itemize}
+  \item \emph{Rank-1 approximation} : $\hA_1=\sigma_1\vu_1\vv_1^\T$ (colonne $\times$ ligne), soit
+  \[\hA_1=\sqrt6\cdot\frac1{\sqrt5}\pmat{1\\-2}\cdot\frac1{\sqrt{30}}\pmat{5&-2&1}
+  =\frac15\pmat{5&-2&1\\-10&4&-2}=\pmat{1&-0{,}4&0{,}2\\-2&0{,}8&-0{,}4}.\]
+  \item \emph{Ce qu'on garde} : le mode dominant $(\sigma_1,\vu_1,\vv_1)$ ; $\hA_1$ est de rang 1 (lignes proportionnelles).
+  \item \emph{Ce qu'on perd} : $\mA-\hA_1=\sigma_2\vu_2\vv_2^\T=\pmat{0&0{,}4&0{,}8\\0&0{,}2&0{,}4}$, d'erreur
+  $\norm{\mA-\hA_1}_2=\sigma_2=1$ (C2.20).
+  \item \emph{Information retained} (définition du lab) : $\mathrm{IR}_1=\dfrac{\sigma_1}{\sigma_1+\sigma_2}=\dfrac{2{,}449}{3{,}449}\approx71{,}0\,\%$
+  (en énergie : $6/7\approx85{,}7\,\%$).
+  \item \emph{Compression rate} : $\dfrac{1\times(2+3+1)}{2\times3}=100\,\%$, aucun gain sur une matrice aussi petite. Pour une
+  image $600\times400$ (dimensions choisies pour l'exemple) et $k=20$ : $\dfrac{20\times1001}{240\,000}\approx8{,}3\,\%$. On
+  gagne de la place dès que $k<\dfrac{mn}{m+n+1}$ (ici $k\le239$).
+\end{itemize}
+Observation attendue dans le lab : les singular values décroissent très vite, donc un petit $k$ garde déjà l'essentiel
+de l'image ; augmenter $k$ ajoute les détails fins, au prix de plus de stockage (C2.22).
+
+\section*{Synthèse : type de question $\to$ méthode}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+Type de question & Méthode\\\midrule
+Directions invariantes d'une matrice diagonale & Les axes ; eigenvalues $=$ coefficients diagonaux (C2.2, C2.5).\\
+Eigenvalues d'une matrice $2\times2$ & $\lambda^2-\tr(\mA)\lambda+\det(\mA)=0$ (méthode « eigenvalues à la main » de C2, exemple C2.4).\\
+Eigenvalues d'une matrice $3\times3$ & Opération sur les lignes pour factoriser $\det(\mS-\lambda\mI)$ ; contrôle par la trace (C2.1, C2.3).\\
+Eigenspace et sa dimension & Résoudre $(\mS-\lambda\mI)\vx=\vzero$ ; dimension $=$ nombre de paramètres libres (C2.2).\\
+Diagonaliser une matrice symétrique & Eigenvectors normalisés en colonnes de $\mV$, $\mS=\mV\mD\mV^\T$ (C2.8, C2.9).\\
+Singular values et $\mSigma$ & $\sigma_i=\sqrt{\lambda_i(\mA^\T\mA)}$, rangées en décroissant, $\mSigma$ de la taille de $\mA$ (C2.11).\\
+SVD complète & Méthode SVD de C2 : $\mV$ par $\mA^\T\mA$, puis $\vu_i=\mA\vv_i/\sigma_i$ ; compléter $\mU$ si $\sigma_i=0$ (C2.14, C2.15).\\
+Rank par la SVD & Nombre de singular values non nulles (C2.17).\\
+Best rank-$k$ approximation & $\hA_k=\sum_{i\le k}\sigma_i\vu_i\vv_i^\T$, erreur $\sigma_{k+1}$ (C2.19, C2.20).\\
+Ce qu'on garde, ce qu'on perd & Modes dominants gardés, petites singular values perdues (C2.22).\\
+Compression rate & $k(m+n+1)/(mn)$ ; information retained $=\sum_{i\le k}\sigma_i/\sum_i\sigma_i$ (lab).\\
+Contrôler une SVD & $\mA\vv_i=\sigma_i\vu_i$ ; $\sum\sigma_i^2=\sum a_{ij}^2$ ; en $2\times2$, $\sigma_1\sigma_2=\abs{\det\mA}$ (C2.16, hors cours).\\\bottomrule
+\end{tabularx}
+
+\end{document}

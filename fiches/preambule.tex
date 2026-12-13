@@ -1,0 +1,134 @@
+% ==============================================================
+%  Préambule commun aux fiches -- Mathematics for Deep Learning (A4)
+%  Usage, dans chaque fiche :
+%     \documentclass[11pt,a4paper]{article}
+%     \input{../preambule.tex}
+%     \fiche{C2}{Décompositions de matrices}{Matrix decompositions}
+% ==============================================================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=1.9cm,top=1.7cm,bottom=1.9cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[inline]{enumitem}
+\usepackage{booktabs,array,tabularx}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black}
+
+\setlist{itemsep=1pt,topsep=3pt,parsep=0pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\emergencystretch=3em
+
+% ---------- Identification de la fiche -------------------------
+\newcommand{\ficheid}{}
+\newcommand{\fichetitre}{}
+\newcommand{\fiche}[3]{%
+  \renewcommand{\ficheid}{#1}\renewcommand{\fichetitre}{#2}%
+  \pagestyle{fancy}\fancyhf{}%
+  \fancyhead[L]{\small\textsf{Maths for Deep Learning -- Fiche #1}}%
+  \fancyhead[R]{\small\textsf{#2}}%
+  \fancyfoot[C]{\small\thepage}%
+  \begin{center}
+    {\LARGE\bfseries Fiche #1 -- #2}\par\smallskip
+    {\large\itshape (#3)}\par\smallskip
+    {\small Cours de Y.~Zhang, ESILV DIA A4 -- semestre 1}
+  \end{center}\vspace{-2pt}\hrule\vspace{6pt}}
+
+% ---------- Environnements numérotés (un seul compteur) --------
+\theoremstyle{definition}
+\newtheorem{definition}{Définition}
+\renewcommand{\thedefinition}{\ficheid.\arabic{definition}}
+\newtheorem{theoreme}[definition]{Théorème}
+\newtheorem{proposition}[definition]{Proposition}
+\newtheorem{lemme}[definition]{Lemme}
+\newtheorem{corollaire}[definition]{Corollaire}
+\newtheorem{exemple}[definition]{Exemple}
+\theoremstyle{remark}
+\newtheorem{remarque}[definition]{Remarque}
+
+% Résultat hors cours (standard, signalé comme tel)
+\theoremstyle{definition}
+\newtheorem{horscours}[definition]{Hors cours}
+
+% Idée de preuve
+\newenvironment{idee}{\par\small\textit{Idée de preuve.}~}{\par}
+
+% ---------- Encadrés -----------------------------------------
+\tcbset{fichebox/.style={enhanced,breakable,boxrule=0.6pt,arc=2pt,
+  left=5pt,right=5pt,top=3pt,bottom=3pt,fonttitle=\bfseries}}
+\newtcolorbox{piege}[1][]{fichebox,colback=red!4,colframe=red!60!black,
+  title={Pièges classiques},#1}
+\newtcolorbox{liens}[1][]{fichebox,colback=blue!3,colframe=blue!50!black,
+  title={Liens entre notions},#1}
+\newtcolorbox{methode}[1][Méthode]{fichebox,colback=green!4,colframe=green!40!black,title={#1}}
+\newtcolorbox{alerte}[1][]{fichebox,colback=orange!6,colframe=orange!70!black,
+  title={Attention à l'énoncé},#1}
+
+% Exercice de TD (fiches de rappels)
+\newcounter{exo}
+\newenvironment{exo}[1][]{\refstepcounter{exo}\par\medskip
+  \noindent{\large\bfseries Exercice~\theexo}\ifx\relax#1\relax\else~{\large\bfseries -- #1}\fi\par\nopagebreak\smallskip}{\par}
+\newcommand{\outils}{\textbf{Outils du cours.}~}
+\newcommand{\meth}{\textbf{Méthode / astuce.}~}
+\newcommand{\indic}{\textbf{Indication.}~}
+\newcommand{\rep}{\textbf{Réponse.}~}
+
+% ---------- Notations du cours ---------------------------------
+% Vecteurs en gras minuscule (\vx), matrices en gras majuscule (\mA), comme dans les slides.
+\usepackage{bm}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Nc}{\mathcal{N}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\Dc}{\mathcal{D}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\T}{\top}
+\newcommand{\vx}{\bm{x}}
+\newcommand{\vy}{\bm{y}}
+\newcommand{\vz}{\bm{z}}
+\newcommand{\vw}{\bm{w}}
+\newcommand{\vb}{\bm{b}}
+\newcommand{\vu}{\bm{u}}
+\newcommand{\vv}{\bm{v}}
+\newcommand{\va}{\bm{a}}
+\newcommand{\vmu}{\bm{\mu}}
+\newcommand{\vpi}{\bm{\pi}}
+\newcommand{\vzero}{\bm{0}}
+\newcommand{\mA}{\bm{A}}
+\newcommand{\mB}{\bm{B}}
+\newcommand{\mC}{\bm{C}}
+\newcommand{\mD}{\bm{D}}
+\newcommand{\mI}{\bm{I}}
+\newcommand{\mP}{\bm{P}}
+\newcommand{\mS}{\bm{S}}
+\newcommand{\mU}{\bm{U}}
+\newcommand{\mV}{\bm{V}}
+\newcommand{\mW}{\bm{W}}
+\newcommand{\mX}{\bm{X}}
+\newcommand{\mSigma}{\bm{\Sigma}}
+\newcommand{\mLambda}{\bm{\Lambda}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
+\newcommand{\inner}[2]{\left\langle #1, #2 \right\rangle}
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+\newcommand{\KL}[2]{D_{\mathrm{KL}}\!\left(#1 \,\middle\|\, #2\right)}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\rk}{rk}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\Ima}{Im}
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\ReLU}{ReLU}
+\newcommand{\indep}{\perp\!\!\!\perp}

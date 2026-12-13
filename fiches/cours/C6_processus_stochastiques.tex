@@ -1,0 +1,462 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales à la fiche ---------------------------
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,babel}
+\newcommand{\valpha}{\bm{\alpha}}
+\newcommand{\vdelta}{\bm{\delta}}
+\newcommand{\vp}{\bm{p}}
+\newcommand{\hmm}[1]{\mathrm{#1}}          % nom d'état ou d'observation
+\newcommand{\bs}{\langle s\rangle}          % début de phrase
+\newcommand{\es}{\langle/s\rangle}          % fin de phrase
+% Fiche dense (6 pages) : titres de section un peu plus serrés que le défaut.
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-2.2ex plus -.6ex minus -.2ex}{1.1ex plus .2ex}{\normalfont\Large\bfseries}}
+\makeatother
+\tikzset{etat/.style={circle,draw,minimum size=7mm,inner sep=0pt,font=\small},
+         lien/.style={-{Stealth[length=2mm]},semithick},
+         pds/.style={font=\scriptsize,inner sep=1.5pt}}
+
+\begin{document}
+\setlength{\abovedisplayskip}{4pt plus 2pt minus 2pt}\setlength{\belowdisplayskip}{4pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{2pt plus 1pt}\setlength{\belowdisplayshortskip}{3pt plus 1pt}
+\fiche{C6}{Processus stochastiques, chaînes de Markov et HMM}{Stochastic processes, Markov chains and hidden Markov models}
+
+\textit{Sources : Lecture 6, slides 5--38 (cours), 39 (Review Questions), 40--49 (annexes) ; TD5 pour le damping
+factor. Décimales écrites avec un point, comme dans les slides ; une distribution est toujours un vecteur \textbf{ligne}.}
+
+\section*{1. Processus stochastiques}
+
+\begin{definition}[Stochastic process (processus stochastique)]\label{C6:proc}
+Une collection de variables aléatoires indexées par le temps, $\{X_t\}_{t\in\mathcal T}$ ; temps discret
+$\mathcal T=\{1,\dots,T\}$ (ce cours) ou continu $\mathcal T=\R_+$. C'est une \textbf{distribution sur les trajectoires}
+(les suites entières) ; une donnée observée (une session de navigation) en est \emph{une} réalisation. Dans une suite
+(pages visitées, texte, logs), deux observations consécutives sont \textbf{dépendantes} : l'hypothèse i.i.d.\ de la
+Lecture~5 tombe, $p(x_1,\dots,x_T)\neq\prod_tp(x_t)$.
+\end{definition}
+
+\begin{definition}[Mean function, covariance function, stationary process]\label{C6:meancov}
+Un processus se résume par des \emph{fonctions du temps} : la mean function $\mu(t)=\E[X_t]$ et la covariance function
+\[K(s,t)=\Cov(X_s,X_t),\]
+qui mesure à quel point les valeurs aux instants $s$ et $t$ sont liées. Données i.i.d. : $K(s,t)=0$ dès que $s\neq t$ ;
+pour une suite, $K(s,t)\neq0$ porte la dépendance temporelle (température : $K(t,t+1)$ grand, $K(t,t+100)$ petit).
+\textbf{Stationary process} : $\mu(t)=\mu$ constante et $K(s,t)$ ne dépend que du lag $\abs{t-s}$.
+\end{definition}
+
+\section*{2. La Markov property}
+
+\begin{definition}[First-order Markov property (propriété de Markov)]\label{C6:markov}
+\[\PP(X_{t+1}\mid X_t,X_{t-1},\dots,X_1)=\PP(X_{t+1}\mid X_t).\]
+Le futur est \emph{conditionnellement indépendant} du passé sachant le présent (voir C5). C'est une \textbf{hypothèse
+de modélisation}, pas un fait (bouton « back »). Un modèle d'ordre $k$ conditionne sur les $k$ derniers instants.
+\end{definition}
+
+\begin{proposition}[Factorisation de la loi jointe]\label{C6:factor}
+Chain rule (toujours vraie) : $\PP(X_1,\dots,X_T)=\PP(X_1)\prod_{t=1}^{T-1}\PP(X_{t+1}\mid X_1,\dots,X_t)$. Avec la
+Markov property :
+\[\PP(X_1,\dots,X_T)=\PP(X_1)\prod_{t=1}^{T-1}\PP(X_{t+1}\mid X_t).\]
+La suite est décrite par une \textbf{distribution initiale} et un \textbf{modèle de transition}. Paramètres pour $K$
+états et une longueur $T$ : $K^T-1$ pour une table jointe générale, contre $(K-1)+K(K-1)$ pour une chaîne de Markov
+(slides, $K=4$ pages, $T=10$ : $4^{10}-1\approx10^6$ contre $3+4\times3=15$).
+\end{proposition}
+
+\section*{3. Markov chains, stationary distribution et PageRank}
+
+\begin{definition}[Markov chain, transition matrix]\label{C6:chaine}
+Une \emph{Markov chain} (chaîne de Markov) est un processus de Markov à ensemble d'états fini $S=\{1,\dots,K\}$. Elle est
+décrite par sa distribution initiale et sa \textbf{transition matrix} $\mA\in\R^{K\times K}$ :
+\[A_{ij}=\PP(X_{t+1}=j\mid X_t=i)\qquad(\text{ligne }i=\text{état de départ, colonne }j=\text{état d'arrivée}).\]
+\begin{itemize}
+  \item Chaque \textbf{ligne} est une distribution de probabilité : $A_{ij}\ge0$ et $\sum_jA_{ij}=1$.
+  \item Si $\vpi_t$ (vecteur \textbf{ligne}) est la distribution de $X_t$, la sum rule donne
+  \[\pi_{t+1}(j)=\sum_i\pi_t(i)\,A_{ij},\qquad\text{c'est-à-dire}\qquad\boxed{\vpi_{t+1}=\vpi_t\mA}\qquad\text{et donc }\vpi_{t+k}=\vpi_t\mA^k.\]
+  \item Simuler : tirer $X_1\sim\vpi_1$, puis $X_{t+1}$ selon la ligne $X_t$ de $\mA$. Certains livres rangent les
+  transitions en colonnes ($\mA^\T$) : mêmes résultats.
+\end{itemize}
+\end{definition}
+
+\begin{methode}[Méthode A -- Propager une distribution : $\vpi_{t+1}=\vpi_t\mA$]
+\begin{enumerate}
+  \item Écrire $\mA$ dans l'ordre des états imposé (random surfer : $A_{ij}=1/\mathrm{out}(i)$ si $i\to j$, $0$ sinon, où
+  $\mathrm{out}(i)$ est le nombre de liens sortants de $i$). Vérifier que chaque \textbf{ligne} somme à $1$.
+  \item Écrire $\vpi_t$ en \textbf{ligne}, à \textbf{gauche} de la matrice.
+  \item Composante $j$ du résultat $=$ $\vpi_t$ « fois » la \textbf{colonne} $j$ de $\mA$ : $\pi_{t+1}(j)=\sum_i\pi_t(i)A_{ij}$.\\
+  Lecture équivalente : $\vpi_{t+1}=\sum_i\pi_t(i)\times(\text{ligne }i\text{ de }\mA)$. Si l'on part de l'état $i$ avec
+  certitude, $\vpi_{t+1}$ est la ligne $i$.
+  \item Vérifier que le résultat somme à $1$, puis recommencer pour le pas suivant.
+\end{enumerate}
+Notation du TD5 : $\vp^{(t+1)}=\vp^{(t)}\mP$ (transition matrix $\mP$ ; la lettre $\mA$ y est gardée pour le HMM).
+\end{methode}
+
+\begin{exemple}[Random surfer sur un petit site, slide 14]\label{C6:surfer}
+Le surfer clique un des liens de la page courante, uniformément. Ordre H, C, R, N (Home, Courses, Research, News).
+
+\begin{minipage}[c]{0.27\linewidth}
+\centering
+\begin{tikzpicture}
+  \node[etat] (N) at (0,2.1) {N};
+  \node[etat] (H) at (0,0) {H};
+  \node[etat] (C) at (2.3,1.35) {C};
+  \node[etat] (R) at (2.3,-0.6) {R};
+  \draw[lien] (H) to[bend left=18] node[pds,left]{$\frac13$} (N);
+  \draw[lien] (N) to[bend left=18] node[pds,right]{$\frac12$} (H);
+  \draw[lien] (N) -- node[pds,above]{$\frac12$} (C);
+  \draw[lien] (H) -- node[pds,above,pos=0.55]{$\frac13$} (C);
+  \draw[lien] (H) to[bend left=12] node[pds,above,pos=0.6]{$\frac13$} (R);
+  \draw[lien] (R) to[bend left=22] node[pds,below]{$1$} (H);
+  \draw[lien] (C) -- node[pds,right]{$1$} (R);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.70\linewidth}
+\[\mA=\begin{bmatrix}0&\frac13&\frac13&\frac13\\0&0&1&0\\1&0&0&0\\\frac12&\frac12&0&0\end{bmatrix}
+\quad\text{(lignes et colonnes : H, C, R, N).}\]
+Départ sur Home, $\vpi_0=(1,0,0,0)$. Un clic : $\vpi_1=\vpi_0\mA=(0,\frac13,\frac13,\frac13)$ (ligne H).
+Deux clics : $\vpi_2=\vpi_1\mA=\frac13(\text{ligne C})+\frac13(\text{ligne R})+\frac13(\text{ligne N})
+=(\frac13+\frac16,\ \frac16,\ \frac13,\ 0)=(\frac12,\frac16,\frac13,0)$.
+\end{minipage}
+\end{exemple}
+
+\begin{definition}[Stationary distribution (distribution stationnaire)]\label{C6:stat}
+Une distribution $\vpi$ (vecteur ligne, $\pi_i\ge0$, $\sum_i\pi_i=1$) est \emph{stationary} si
+\[\vpi=\vpi\mA\qquad\text{(un pas de plus de la chaîne ne la change pas).}\]
+\begin{itemize}
+  \item Si la chaîne atteint $\vpi$, elle y reste : l'état continue de changer, sa \emph{distribution} non. $\vpi$ est un
+  \textbf{left eigenvector} (vecteur propre à gauche) de $\mA$ pour l'eigenvalue $1$ (voir C2).
+  \item Random surfer : $\pi_j$ est la fraction du temps passée sur la page $j$ à long terme, c'est le \textbf{PageRank}
+  de $j$ (Brin et Page, 1998). Une page est importante si des pages importantes pointent vers elle :
+  $\pi_j=\sum_{i\to j}\pi_i/\mathrm{out}(i)$, soit exactement $\vpi=\vpi\mA$. Compter les liens entrants traiterait tous
+  les votes de la même façon.
+\end{itemize}
+\end{definition}
+
+\begin{methode}[Méthode B -- Stationary distribution d'une chaîne à 2 ou 3 états (ou plus)]
+\begin{enumerate}
+  \item Inconnues $\vpi=(\pi_1,\dots,\pi_K)$. Écrire $\vpi=\vpi\mA$ composante par composante : \textbf{une équation par
+  colonne} $j$ de $\mA$, $\pi_j=\sum_i\pi_iA_{ij}$.
+  \item Ces $K$ équations sont liées (en les sommant on obtient $\sum_j\pi_j=\sum_i\pi_i$) : seules, elles donnent $\vpi$
+  à un facteur près. \textbf{Remplacer l'une d'elles par la normalisation} $\sum_i\pi_i=1$.
+  \item Exprimer toutes les $\pi_i$ en fonction d'une seule, puis normaliser.
+  \item Contrôler : $\pi_i\ge0$, somme égale à $1$, et $\vpi\mA=\vpi$ sur au moins une composante.
+\end{enumerate}
+Cas à 2 états, $\mA=\bigl[\begin{smallmatrix}1-a&a\\b&1-b\end{smallmatrix}\bigr]$ : la colonne 2 donne
+$a\,\pi_1=b\,\pi_2$, d'où $\vpi=\bigl(\frac{b}{a+b},\frac{a}{a+b}\bigr)$ (formule obtenue par la méthode, absente des slides).
+\end{methode}
+
+\begin{exemple}[PageRank du site, slides 16--17]\label{C6:pagerank}
+Avec la matrice de l'exemple~\ref{C6:surfer}, $\vpi=(\pi_H,\pi_C,\pi_R,\pi_N)$. La colonne $j$ de $\mA$ liste les pages qui
+pointent vers $j$ :
+\[\pi_H=\pi_R+\tfrac12\pi_N,\qquad\pi_C=\tfrac13\pi_H+\tfrac12\pi_N,\qquad\pi_R=\tfrac13\pi_H+\pi_C,\qquad\pi_N=\tfrac13\pi_H.\]
+En remontant depuis la dernière : $\pi_N=\frac13\pi_H$, $\pi_C=\frac13\pi_H+\frac16\pi_H=\frac12\pi_H$,
+$\pi_R=\frac13\pi_H+\frac12\pi_H=\frac56\pi_H$.\\
+Normalisation : $\pi_H\bigl(1+\frac12+\frac56+\frac13\bigr)=\frac83\pi_H=1$, donc $\pi_H=\frac38$ et
+\[\vpi=\bigl(\tfrac38,\ \tfrac3{16},\ \tfrac5{16},\ \tfrac18\bigr)=(0.375,\ 0.1875,\ 0.3125,\ 0.125).\]
+Classement : Home $>$ Research $>$ Courses $>$ News. Courses et Research ont chacune 2 liens entrants, mais Research
+est bien mieux classée : Courses lui donne toute son importance.
+\end{exemple}
+
+\begin{theoreme}[Convergence d'une chaîne de Markov finie, slides 18 et 41]\label{C6:conv}
+Soit $\mP\in\R^{n\times n}$ row-stochastic ($P_{ij}\ge0$, $\sum_jP_{ij}=1$). On suppose $\mP$ \textbf{primitive} : il
+existe $m\ge1$ tel que toutes les entrées de $\mP^m$ soient strictement positives. Alors il existe une \textbf{unique}
+stationary distribution $\vpi$ et, pour \textbf{toute} distribution initiale $\vp^{(0)}$,
+\[\vp^{(0)}\mP^k\xrightarrow[k\to\infty]{}\vpi,\qquad\text{de façon équivalente}\qquad\mP^k\longrightarrow\1\vpi
+\ \text{(toutes les lignes égales à }\vpi).\]
+\textbf{Power iteration} : partir de n'importe quelle distribution et répéter $\vp^{(k+1)}=\vp^{(k)}\mP$. C'est ainsi
+qu'on calcule le PageRank (milliards de pages : pas de système linéaire, mais $\mP$ est creuse et $\vp\mP$ peu coûteux).
+\end{theoreme}
+\begin{idee}
+(Slides 42--44.) $\mP\1=\1$ donc $1$ est eigenvalue, et $\abs{\lambda}\le\norm{\mP}_\infty=\max_i\sum_j\abs{P_{ij}}=1$.
+Si $\mP$ est primitive, Perron--Frobenius : l'eigenvalue $1$ est simple, de left eigenvector $\vpi>0$, et les autres
+vérifient $\abs{\lambda_i}<1$. Donc $\mP^k=\1\vpi+\bm R_k$, $\bm R_k\to\bm0$, et $\vp^{(0)}\mP^k\to(\vp^{(0)}\1)\vpi=\vpi$,
+avec une erreur en $\abs{\lambda_2}^k$.
+\end{idee}
+
+\begin{exemple}[Power iteration sur le site, slides 18 et 45]\label{C6:power}
+Départ sur Home, $\vp^{(0)}=(1,0,0,0)$, puis $\vp^{(k+1)}=\vp^{(k)}\mA$ : $\vp^{(4)}\approx(0.417,0.194,0.278,0.111)$,
+$\vp^{(10)}\approx(0.378,0.187,0.311,0.123)$, proche de $\vpi=(0.375,0.1875,0.3125,0.125)$.
+$\mA$ a des zéros mais elle est primitive : le graphe est fortement connexe et a des cycles de longueurs 2
+(H$\to$R$\to$H) et 3 (H$\to$C$\to$R$\to$H), $\gcd(2,3)=1$ ; de fait $\mA^5$ n'a que des entrées positives. Modules des
+eigenvalues : $1,\ 0.63,\ 0.52,\ 0.52$ ; erreur en $0.63^k$, environ 10 itérations pour 2 chiffres exacts.
+\end{exemple}
+
+\begin{remarque}[Quand cela échoue : damping factor, slide 45 et TD5]\label{C6:damping}
+Une page sans lien entrant, une page sans lien sortant ou un groupe de pages qui ne pointent que les unes vers les
+autres cassent les hypothèses du théorème~\ref{C6:conv}. Correctif de Google : avec probabilité $d=0.85$ le surfer suit un
+lien, sinon il saute vers une page choisie uniformément, $\bm G=d\,\mP+\frac{1-d}{n}\1\1^\T$, soit
+$G_{ij}=d\,P_{ij}+\frac{1-d}{n}>0$. Le PageRank est alors unique et aucune page n'a un score nul (calcul d'une ligne de
+$\bm G$ : fiche TD5).
+\end{remarque}
+
+\begin{exemple}[Bigram language model, slide 19]\label{C6:bigram}
+Un \emph{language model} donne une probabilité à un texte. Hypothèse de Markov (« bigram ») : le mot suivant ne dépend
+que du mot courant, $p(w_t\mid w_{1:t-1})\approx p(w_t\mid w_{t-1})$. C'est une Markov chain dont les états sont les mots.
+Apprentissage $=$ comptage (MLE, comme en Naive Bayes, voir C5) :
+$A_{ij}=p(\text{next}=j\mid\text{current}=i)=\#(i\to j)\,/\,\#(i)$.
+
+\begin{minipage}[t]{0.40\linewidth}\vspace{0pt}
+Corpus ($\bs$, $\es$ : début, fin) :\\[1pt]
+$\bs$ the cat sat on the mat $\es$\\
+$\bs$ the dog sat on the cat $\es$\\
+$\bs$ the cat ran $\es$\\[3pt]
+« the » apparaît 5 fois, suivi de cat (3), dog (1), mat (1).
+\end{minipage}\hfill
+\begin{minipage}[t]{0.57\linewidth}\vspace{0pt}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule Mot courant&Mot suivant (entrées non nulles)\\\midrule
+$\bs$&the : $1$\\
+the&cat : $\frac35$,\quad dog : $\frac15$,\quad mat : $\frac15$\\
+cat&sat : $\frac13$,\quad ran : $\frac13$,\quad $\es$ : $\frac13$\\
+dog ; sat ; on&sat : $1$ ; on : $1$ ; the : $1$\\
+mat, ran&$\es$ : $1$\\\bottomrule
+\end{tabular}
+\end{minipage}
+
+\smallskip
+Probabilité d'une phrase $=$ produit des transitions le long du chemin $\bs\to\text{the}\to\text{cat}\to\text{ran}\to\es$ :
+$p(\text{the cat ran})=1\times\frac35\times\frac13\times1=0.2$.
+\end{exemple}
+
+\section*{4. Hidden Markov models (HMM)}
+
+\begin{definition}[Hidden Markov model]\label{C6:hmm}
+Les états cachés $S_1,\dots,S_T$ forment une Markov chain qu'on ne voit jamais ; on voit les observations $O_1,\dots,O_T$,
+et chaque $O_t$ ne dépend que de l'état courant $S_t$.
+
+\begin{minipage}[c]{0.70\linewidth}
+Un HMM à $K$ états cachés est défini par trois ingrédients :
+\begin{enumerate}
+  \item la distribution initiale $\pi_i=\PP(S_1=i)$ ;
+  \item la transition matrix de la chaîne cachée $A_{ij}=\PP(S_{t+1}=j\mid S_t=i)$ ;
+  \item les emission probabilities $B_j(o)=\PP(O_t=o\mid S_t=j)$ (matrice $\mB$ : une ligne par état, une colonne par
+  observation ; chaque ligne somme à 1).
+\end{enumerate}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.27\linewidth}
+\centering
+\begin{tikzpicture}[x=1.45cm,y=1.25cm]
+  \foreach \t in {1,2,3}{
+    \node[etat] (S\t) at (\t,1) {$S_\t$};
+    \node[etat,fill=black!10] (O\t) at (\t,0) {$O_\t$};
+    \draw[lien] (S\t) -- node[pds,right]{$\mB$} (O\t);}
+  \draw[lien] (S1) -- node[pds,above]{$\mA$} (S2);
+  \draw[lien] (S2) -- node[pds,above]{$\mA$} (S3);
+  \draw[lien] (0.35,1) -- node[pds,above]{$\vpi$} (S1);
+\end{tikzpicture}
+\end{minipage}
+
+\smallskip
+Probabilité jointe d'une suite d'états et d'observations (Markov property, et $O_t$ ne dépend que de $S_t$) :
+\[\PP(s_1,\dots,s_T,o_1,\dots,o_T)=\pi_{s_1}B_{s_1}(o_1)\prod_{t=2}^TA_{s_{t-1}s_t}\,B_{s_t}(o_t).\]
+
+\end{definition}
+
+\begin{exemple}[Server-load HMM, slides 25--26]\label{C6:serveur}
+États cachés $S_t\in\{\hmm{Low},\hmm{Medium},\hmm{High}\}$ (charge du serveur), observations
+$O_t\in\{\hmm{slow},\hmm{fast}\}$ (temps de réponse), suite observée $(O_1,O_2,O_3)=(\hmm{slow},\hmm{slow},\hmm{fast})$.
+Lignes dans l'ordre L, M, H ; colonnes de $\mB$ : slow, fast.
+\[\vpi=(0.5,\ 0.3,\ 0.2),\qquad\mA=\begin{bmatrix}0.6&0.3&0.1\\0.4&0.3&0.3\\0.1&0.5&0.4\end{bmatrix},\qquad
+\mB=\begin{bmatrix}0.10&0.90\\0.45&0.55\\0.90&0.10\end{bmatrix}.\]
+Probabilité jointe du chemin H$\to$H$\to$M avec ces observations :
+\[\underbrace{0.2}_{\pi_H}\times\underbrace{0.9}_{B_H(\hmm{slow})}\times\underbrace{0.4}_{A_{HH}}\times
+\underbrace{0.9}_{B_H(\hmm{slow})}\times\underbrace{0.5}_{A_{HM}}\times\underbrace{0.55}_{B_M(\hmm{fast})}=0.0178.\]
+Chemin L$\to$L$\to$L : $0.5\times0.1\times0.6\times0.1\times0.6\times0.9=0.0016$. Il y a $3^3=27$ chemins : leur somme
+est $\PP(o_{1:3})$ (forward algorithm), le plus grand est le chemin de Viterbi.
+\end{exemple}
+
+\begin{remarque}[Les trois questions posées à un HMM, slide 24]\label{C6:trois}
+\textbf{Filtering / evaluation}, $\PP(S_t\mid o_{1:t})$ et $\PP(o_{1:T})$ : forward algorithm. \textbf{Decoding},
+$\argmax_{s_{1:T}}\PP(s_{1:T}\mid o_{1:T})$ : Viterbi. \textbf{Learning} de $\vpi,\mA,\mB$ depuis les observations seules :
+Baum--Welch, c'est-à-dire l'algorithme EM de la Lecture~5 avec les états cachés comme variables latentes (non traité).
+\end{remarque}
+
+\begin{proposition}[Filtering : forward recursion, slides 27--30]\label{C6:filtering}
+On note $\alpha_t(j)=\PP(S_t=j\mid o_{1:t})$ la \emph{filtering distribution} (le belief), vecteur ligne $\valpha_t$.
+\begin{itemize}
+  \item \textbf{Initialisation} (Bayes' rule sur $\vpi$) : $\alpha_1(j)=\dfrac{\pi_jB_j(o_1)}{\sum_k\pi_kB_k(o_1)}$.
+  \item \textbf{1. Prediction} (transition $\mA$) : $\widehat\alpha_t(j)=\sum_i\alpha_{t-1}(i)\,A_{ij}$, soit
+  $\widehat{\valpha}_t=\valpha_{t-1}\mA=\PP(S_t\mid o_{1:t-1})$.
+  \item \textbf{2. Correction} (emission $\mB$, Bayes' rule) :
+  $\alpha_t(j)=\dfrac{B_j(o_t)\,\widehat\alpha_t(j)}{\sum_kB_k(o_t)\,\widehat\alpha_t(k)}$.
+\end{itemize}
+Coût : $K^2$ opérations par pas, $O(K^2T)$ au total.
+\end{proposition}
+
+\begin{methode}[Méthode C -- Une étape de filtering d'un HMM (prédiction, correction, normalisation)]
+Données : le belief courant $\valpha_{t-1}$ (ligne), $\mA$, $\mB$ et la nouvelle observation $o_t$.
+\begin{enumerate}
+  \item \textbf{Prédiction avec $\mA$} : $\widehat{\valpha}_t=\valpha_{t-1}\mA$ (méthode A). Contrôle : la somme vaut 1.
+  Pour la \emph{première} observation, pas de prédiction : prendre $\widehat{\valpha}_1=\vpi$.
+  \item \textbf{Correction avec $\mB$} : multiplier terme à terme par la \textbf{colonne} de $\mB$ de l'observation $o_t$ :
+  $\alpha'_t(j)=\widehat\alpha_t(j)\,B_j(o_t)$, noté $\valpha'=\widehat{\valpha}\odot\mB(o_t)$ dans le TD5. La somme ne vaut plus 1.
+  \item \textbf{Normalisation} : $Z=\sum_j\alpha'_t(j)$, puis $\valpha_t=\valpha'_t/Z$. Conclure : état le plus probable
+  $=\argmax_j\alpha_t(j)$, avec une phrase d'interprétation.
+\end{enumerate}
+\end{methode}
+
+\begin{exemple}[Filtering sur le serveur, slides 27--29 et 47]\label{C6:exfiltering}
+Données de l'exemple~\ref{C6:serveur}, observations (slow, slow, fast). Colonne slow : $(0.10,0.45,0.90)$ ; colonne fast :
+$(0.90,0.55,0.10)$.
+\begin{itemize}
+  \item \textbf{$t=1$, slow} (correction de $\vpi$) : $(0.5\times0.1,\ 0.3\times0.45,\ 0.2\times0.9)=(0.05,\ 0.135,\ 0.18)$,
+  somme $Z_1=0.365$, donc $\valpha_1=(0.137,\ 0.370,\ 0.493)$. Une réponse lente rend High le plus probable.
+  \item \textbf{$t=2$, prédiction} : $\widehat{\valpha}_2=\valpha_1\mA$, par exemple
+  $\widehat\alpha_2(L)=0.137\times0.6+0.370\times0.4+0.493\times0.1$ (colonne L de $\mA$). On obtient
+  $\widehat{\valpha}_2=(0.279,\ 0.399,\ 0.322)$ : la masse va vers Medium, car Low et High y mènent tous deux.
+  \item \textbf{$t=2$, slow, correction} : $(0.279\times0.1,\ 0.399\times0.45,\ 0.322\times0.9)=(0.0279,\ 0.1794,\ 0.2897)$,
+  somme $Z_2\approx0.497$, donc $\valpha_2=(0.056,\ 0.361,\ 0.583)$. Les slides calculent sans arrondir ; à la main le
+  dernier chiffre peut bouger ($0.399\times0.45=0.1796$).
+  \item \textbf{$t=3$, fast} (exercice de la slide 30) : prédiction $\widehat{\valpha}_3=\valpha_2\mA=(0.236,\ 0.417,\ 0.347)$ ;
+  correction $(0.236\times0.9,\ 0.417\times0.55,\ 0.347\times0.1)=(0.2127,\ 0.2291,\ 0.0347)$, somme $Z_3\approx0.4766$,
+  donc $\valpha_3=\PP(S_3\mid\hmm{slow}_1,\hmm{slow}_2,\hmm{fast}_3)\approx(0.446,\ 0.481,\ 0.073)$. Une réponse rapide
+  rend High peu probable ; l'état le plus probable à la minute 3 est \textbf{Medium}.
+\end{itemize}
+\end{exemple}
+
+\begin{proposition}[Forward algorithm et likelihood d'une suite, slide 31]\label{C6:forward}
+Même récurrence \textbf{sans normaliser} : $\tilde\alpha_t(j)=\PP(o_1,\dots,o_t,S_t=j)$.
+\[\tilde\alpha_1(j)=\pi_jB_j(o_1),\qquad\tilde\alpha_{t+1}(j)=B_j(o_{t+1})\sum_i\tilde\alpha_t(i)\,A_{ij},\qquad
+\PP(o_1,\dots,o_T)=\sum_j\tilde\alpha_T(j).\]
+\begin{itemize}
+  \item Calcul naïf : somme sur les $K^T$ suites cachées ; ici dynamic programming, $O(K^2T)$. Usage : classer des suites
+  (un HMM par mot, on retient celui qui donne la plus grande likelihood).
+  \item Lien avec le filtering : $\valpha_t=\tilde{\valpha}_t/\sum_j\tilde\alpha_t(j)$, et la constante de normalisation
+  de l'étape $t$ vaut $Z_t=\PP(o_t\mid o_{1:t-1})$, donc $\PP(o_{1:T})=Z_1Z_2\cdots Z_T$.
+  \item Serveur (calcul fait pour la fiche) : $\tilde{\valpha}_3=(0.0386,0.0416,0.0063)$, donc
+  $\PP(\hmm{slow},\hmm{slow},\hmm{fast})\approx0.0865=Z_1Z_2Z_3=0.365\times0.497\times0.4766$.
+\end{itemize}
+\end{proposition}
+% À VÉRIFIER : la slide 31 dit que les constantes de normalisation du filtering « are exactly these likelihoods » et
+% cite P(slow_1) = 0.365. C'est exact à l'étape 1 seulement ; à l'étape t la constante vaut P(o_t | o_{1:t-1})
+% (0.497 à l'étape 2, alors que P(slow_1, slow_2) = 0.1814). C'est le produit des constantes qui donne P(o_{1:t}).
+
+\begin{proposition}[Viterbi : le forward algorithm avec $\max$ au lieu de $\sum$, slides 32--33 et 49]\label{C6:viterbi}
+$\delta_t(j)$ est la probabilité du \emph{meilleur} chemin qui finit dans l'état $j$ à l'instant $t$ (avec $o_{1:t}$).
+\begin{align*}
+\delta_1(j)&=\pi_jB_j(o_1),&\delta_t(j)&=B_j(o_t)\max_i\,\delta_{t-1}(i)\,A_{ij},&
+\psi_t(j)&=\argmax_i\,\delta_{t-1}(i)\,A_{ij}\ \text{(backpointer)},\\
+s_T&=\argmax_j\delta_T(j),&s_{t-1}&=\psi_t(s_t)&&\text{(on remonte les backpointers).}
+\end{align*}
+\begin{itemize}
+  \item Le filtering donne l'état le plus probable \emph{à chaque instant séparément} ; le decoding, la meilleure
+  \emph{suite entière}. Ne garder que le meilleur chemin vers chaque état est sûr : si deux chemins arrivent au même
+  état avec $P_1>P_2$, toute suite les multiplie par le même facteur $c$, et $P_1c>P_2c$.
+  \item Coût : $K$ états $\times$ $K$ prédécesseurs par pas, $O(K^2T)$ au lieu de $K^T$ chemins ($K=3$, $T=20$ : $180$
+  contre $3.5\times10^9$).
+\end{itemize}
+\end{proposition}
+
+\begin{exemple}[Viterbi sur le serveur, slide 48]\label{C6:exviterbi}
+Observations (slow, slow, fast). Candidats : les trois produits $\delta_{t-1}(i)A_{ij}$ pour $i=$ L, M, H ; le plus grand
+est en gras, son origine (le backpointer $\psi_t(j)$) entre parenthèses ; on le multiplie ensuite par $B_j(o_t)$.
+\begin{center}\footnotesize\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}l|l|l|l@{}}
+&vers $j=$ L&vers $j=$ M&vers $j=$ H\\\midrule
+$\vdelta_1$ (slow)&$0.5\times0.1=0.05$&$0.3\times0.45=0.135$&$0.2\times0.9=0.18$\\\midrule
+candidats, $t=2$&$0.030,\ \mathbf{0.054},\ 0.018$\ (M)&$0.015,\ 0.0405,\ \mathbf{0.090}$\ (H)&$0.005,\ 0.0405,\ \mathbf{0.072}$\ (H)\\
+$\vdelta_2$ (slow)&$0.054\times0.1=0.0054$&$0.090\times0.45=0.0405$&$0.072\times0.9=0.0648$\\\midrule
+candidats, $t=3$&$0.0032,\ \mathbf{0.0162},\ 0.0065$\ (M)&$0.0016,\ 0.0122,\ \mathbf{0.0324}$\ (H)&$0.0005,\ 0.0122,\ \mathbf{0.0259}$\ (H)\\
+$\vdelta_3$ (fast)&$0.0162\times0.9=0.0146$&$0.0324\times0.55=0.0178$&$0.0259\times0.1=0.0026$
+\end{tabular}
+\end{center}
+Par exemple, vers H à $t=2$ : $\max(0.05\times0.1,\ 0.135\times0.3,\ 0.18\times0.4)=0.072$ (depuis High). Meilleur état
+final : $s_3=$ Medium ($0.0178$) ; backpointers : $s_2=\psi_3(M)=$ H, puis $s_1=\psi_2(H)=$ H. Suite la plus probable :
+\textbf{High $\to$ High $\to$ Medium}, de probabilité jointe $0.0178$ (celle de l'exemple~\ref{C6:serveur}).
+\end{exemple}
+
+\section*{5. Des HMM au deep learning}
+
+\begin{remarque}[Du bigram à GPT ; HMM, RNN, Transformer, slides 20 et 36--37]\label{C6:dl}
+Générer du texte $=$ simuler la chaîne de $\bs$ à $\es$ : chaque pas est plausible, la phrase non, car le bigram ne
+retient \emph{qu'un} mot. Un $n$-gram conditionne sur $n-1$ mots, mais sa table a $V^{n-1}$ lignes presque toutes jamais
+vues ($V=50\,000$, $n=3$ : $2.5\times10^9$). GPT conditionne sur \emph{tous} les mots précédents avec un réseau entraîné
+par cross-entropy (MLE, voir C7) ; même boucle : prédire $p(w_t\mid w_{1:t-1})$, tirer un mot, l'ajouter.
+
+L'état d'un HMM est discret et conçu à la main. Un RNN/LSTM apprend un état \emph{continu}
+$\bm h_t=f_\theta(\bm h_{t-1},\vx_t)$ ; un Transformer calcule $\bm h_t$ à partir de toutes les positions à la fois
+(attention). Correspondances : $S_t$ $\leftrightarrow$ $\bm h_t$ ; $\mA$ $\leftrightarrow$ $f_\theta$ ; $\mB$
+$\leftrightarrow$ couche de sortie ; inférence par dynamic programming $\leftrightarrow$ entraînement par gradient
+descent ; interprétable mais limité $\leftrightarrow$ flexible mais moins interprétable.
+\end{remarque}
+
+\section*{6. Questions de révision (Review Questions, slide 39)}
+
+\begin{enumerate}
+  \item \textbf{Why is a sequence of temporal observations usually not i.i.d.? What does $K(s,t)$ measure?}
+  Les observations consécutives sont dépendantes (la page suivante dépend de la page courante) : la loi jointe n'est
+  pas $\prod_tp(x_t)$. $K(s,t)=\Cov(X_s,X_t)$ mesure le lien entre les valeurs aux instants $s$ et $t$ ; elle est nulle
+  pour $s\neq t$ si les données sont i.i.d.\ (définition~\ref{C6:meancov}).
+
+  \item \textbf{What does the Markov property assume, and why does it reduce the number of parameters?}
+  $\PP(X_{t+1}\mid X_t,\dots,X_1)=\PP(X_{t+1}\mid X_t)$ : le futur est indépendant du passé sachant le présent. La loi
+  jointe se réduit à une distribution initiale et des transitions (proposition~\ref{C6:factor}) : $(K-1)+K(K-1)$
+  paramètres au lieu de $K^T-1$ ($15$ au lieu de $\approx10^6$ pour 4 pages et $T=10$).
+
+  \item \textbf{The surfer is on News. Using the matrix $\mA$ of the website, give the distribution of the page after two
+  clicks.}
+  Méthode A, $\vpi_0=(0,0,0,1)$, ordre H, C, R, N. Un clic : $\vpi_1=\vpi_0\mA=$ ligne N $=(\frac12,\frac12,0,0)$. Deux clics :
+  $\vpi_2=\vpi_1\mA=\frac12(\text{ligne H})+\frac12(\text{ligne C})=\frac12(0,\frac13,\frac13,\frac13)+\frac12(0,0,1,0)
+  =\bigl(0,\frac16,\frac23,\frac16\bigr)$. Research est la page la plus probable ; Home est impossible.
+
+  \item \textbf{Write the equations of the stationary distribution of a 2-state chain with
+  $\mA=\bigl[\begin{smallmatrix}0.9&0.1\\0.5&0.5\end{smallmatrix}\bigr]$ and solve them.}
+  Méthode B, $\vpi=(\pi_1,\pi_2)$. Une équation par colonne, plus la normalisation :
+  \[\pi_1=0.9\,\pi_1+0.5\,\pi_2,\qquad\pi_2=0.1\,\pi_1+0.5\,\pi_2,\qquad\pi_1+\pi_2=1.\]
+  Les deux premières disent la même chose : $0.1\,\pi_1=0.5\,\pi_2$, soit $\pi_1=5\pi_2$. Normalisation : $6\pi_2=1$,
+  donc $\vpi=\bigl(\frac56,\frac16\bigr)\approx(0.833,\ 0.167)$. Contrôle : $\frac56\times0.9+\frac16\times0.5=0.75+0.083=0.833$.
+
+  \item \textbf{In the bigram model of the toy corpus, compute $p(\text{the dog sat on the mat})$. Why can a bigram model
+  generate ``the cat sat on the cat sat on the mat''?}
+  Produit des transitions de l'exemple~\ref{C6:bigram} le long de
+  $\bs\to$ the $\to$ dog $\to$ sat $\to$ on $\to$ the $\to$ mat $\to\es$ :
+  $p=1\times\frac15\times1\times1\times1\times\frac15\times1=\frac1{25}=0.04$.
+  La seconde phrase n'utilise que des transitions de probabilité non nulle (the$\to$cat, cat$\to$sat, sat$\to$on,
+  on$\to$the, the$\to$mat) : le modèle ne retient qu'un mot, donc après « the » il ignore qu'il a déjà écrit
+  « cat sat on ». Sa probabilité (calcul ajouté) : $\bigl(\frac35\times\frac13\bigr)^2\times\frac15=\frac1{125}=0.008$.
+
+  \item \textbf{What is the difference between a Markov chain and a hidden Markov model?}
+  Markov chain : l'état $X_t$ est observé, modèle $(\vpi,\mA)$. HMM : la chaîne $S_t$ est \emph{cachée} ; on observe
+  seulement $O_t$, qui dépend de $S_t$ par les emission probabilities $\mB$ ; modèle $(\vpi,\mA,\mB)$, et il faut
+  \emph{inférer} l'état (définition~\ref{C6:hmm}).
+
+  \item \textbf{In HMM filtering, what do the ``prediction'' and ``correction'' steps each use ($\mA$ or $\mB$)?}
+  Prédiction : $\mA$, $\widehat{\valpha}_t=\valpha_{t-1}\mA$ (on avance la chaîne d'un pas). Correction : $\mB$, on multiplie
+  par la colonne de $\mB$ de l'observation $o_t$ puis on normalise (Bayes' rule) ; proposition~\ref{C6:filtering}.
+
+  \item \textbf{What is the difference between filtering and decoding? Why does Viterbi cost $O(K^2T)$ instead of
+  $O(K^T)$?}
+  Filtering : distribution de l'état courant, $\PP(S_t\mid o_{1:t})$, instant par instant. Decoding : la suite entière
+  la plus probable, $\argmax\PP(s_{1:T}\mid o_{1:T})$. Viterbi ne garde, pour chaque état et chaque instant, que le meilleur
+  chemin qui y arrive (dynamic programming) : à chaque pas, chacun des $K$ états examine $K$ prédécesseurs, soit $K^2T$
+  opérations au lieu de $K^T$ chemins (proposition~\ref{C6:viterbi}).
+\end{enumerate}
+
+\begin{piege}
+\begin{itemize}
+  \item \textbf{Vecteur ligne à gauche} : $\vpi\mA$, jamais $\mA\vpi$. Ce sont les \textbf{lignes} de $\mA$ qui somment à 1 ;
+  $A_{ij}$ va \emph{de} $i$ (ligne) \emph{vers} $j$ (colonne). $A_{ij}$ est une probabilité conditionnelle fixe,
+  $\pi_t(i)$ une probabilité d'état qui évolue.
+  \item $\vpi=\vpi\mA$ seul ne donne $\vpi$ qu'à un facteur près : il faut $\sum_i\pi_i=1$. Une équation par
+  \emph{colonne}, pas par ligne.
+  \item La convergence depuis tout départ demande $\mP$ primitive (théorème~\ref{C6:conv} ; sinon
+  remarque~\ref{C6:damping}).
+  \item Filtering : prédire \emph{puis} corriger, avec la \textbf{colonne} de $\mB$ de l'observation ; ne pas oublier de
+  normaliser ; à $t=1$, pas de prédiction.
+  \item La constante de normalisation de l'étape $t$ est $\PP(o_t\mid o_{1:t-1})$ ; elle ne vaut $\PP(o_{1:t})$ qu'à $t=1$
+  (le cas cité slide 31). La likelihood est le \emph{produit} des constantes (proposition~\ref{C6:forward}).
+  \item Viterbi : $\max$ et non $\sum$, aucune normalisation ; la suite se lit en remontant les backpointers.
+\end{itemize}
+\end{piege}
+
+\begin{liens}
+\begin{itemize}
+  \item \textbf{C2} : $\vpi$ est un left eigenvector de $\mA$ (un eigenvector de $\mA^\T$) pour l'eigenvalue 1.
+  \item \textbf{C5} : conditional independence (Markov property) ; sum rule (prédiction) et Bayes' rule (correction) ;
+  MLE par comptage comme en Naive Bayes (bigram) ; HMM $=$ GMM dont les variables cachées sont liées dans le temps, appris
+  par EM.
+  \item \textbf{C7} : GPT est entraîné par cross-entropy, c'est-à-dire par MLE. \textbf{C3} : un RNN,
+  $\bm h_t=f_\theta(\bm h_{t-1},\vx_t)$, s'entraîne par gradient descent et back-propagation.
+\end{itemize}
+\end{liens}
+
+\end{document}

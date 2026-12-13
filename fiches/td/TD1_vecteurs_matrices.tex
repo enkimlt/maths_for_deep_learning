@@ -1,0 +1,138 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales à la fiche --------------------------
+\providecommand{\ve}{\bm{e}}
+\providecommand{\vr}{\bm{r}}
+\providecommand{\vp}{\bm{p}}
+\providecommand{\mR}{\bm{R}}
+\providecommand{\mH}{\bm{H}}
+\providecommand{\mM}{\bm{M}}
+\newcommand{\sbmat}[1]{\left[\begin{smallmatrix}#1\end{smallmatrix}\right]}
+
+\begin{document}
+\fiche{TD1}{Vecteurs, matrices, géométrie et tenseurs}{Vectors, matrices, geometry and tensors}
+
+\textit{À lire avant de chercher le TD. Renvois : « C1.24 » = fiche C1, énoncé n°24 ; « M3 » = méthode M3 de la fiche C1.
+Fiche associée : \textbf{C1}. Source : \texttt{exercices/TD1.pdf}.}
+
+\textbf{Lien avec l'examen.} L'exercice~5 (projection sur une droite) est la version simple de l'exercice~2 de l'annale 2024
+(projection sur un plan : méthode M4). L'exercice~1 des annales (transformation matrix, rank, kernel, image) n'a pas d'équivalent
+dans ce TD : le travailler avec la méthode M2 et l'exemple C1.21.
+
+\begin{exo}[Vector geometry]
+\outils Dot product et normes $\ell_1$, $\ell_2$ (C1.22) ; distance induite par une norme (C1.23) ; angle, cosine similarity et signe
+du dot product (C1.24) ; exemple C1.25.
+
+\meth $d(\vx,\vy)=\norm{\vx-\vy}_2$ : calculer d'abord le vecteur $\vx-\vy$. Pour l'angle : $\cos\theta=\dfrac{\vx^\T\vy}{\norm{\vx}_2\norm{\vy}_2}$,
+puis $\theta=\arccos(\cdot)$ à la calculatrice (vérifier le mode radians ou degrés).
+
+\indic Garder les racines exactes ($\sqrt5$, $\sqrt2$) jusqu'au quotient final. Pour d. : le signe de $\vx^\T\vy$ est celui de $\cos\theta$.
+
+\rep a. $\norm{\vx}_2=\sqrt5\approx2{,}236$ ; $\norm{\vy}_2=\sqrt2\approx1{,}414$ ; $d(\vx,\vy)=\sqrt{13}\approx3{,}606$.
+b. $\vx^\T\vy=-3$. c. $\cos\theta=-\frac{3}{\sqrt{10}}\approx-0{,}9487$, $\theta\approx2{,}820$~rad $\approx161{,}6^\circ$.
+d. Non orthogonaux.
+\end{exo}
+
+\begin{exo}[Subspaces and linear independence]
+\outils Test de sous-espace vectoriel (C1.31) ; le kernel d'un linear mapping est un sous-espace (C1.18) ; indépendance linéaire
+et rank (C1.15) ; élimination de Gauss (M1).
+
+\meth a. Tester d'abord si $\vzero\in U_\gamma$ : cela élimine presque toutes les valeurs de $\gamma$. Pour la valeur restante,
+reconnaître l'ensemble des solutions d'un système $\mA\vx=\vzero$ avec $\mA=[1\ \ {-2}\ \ 3]$.
+b. Ranger $\vx_1,\vx_2,\vx_3$ en colonnes d'une matrice et l'échelonner : rank $3$ $\iff$ famille linéairement indépendante. Sinon,
+résoudre $\lambda_1\vx_1+\lambda_2\vx_2+\lambda_3\vx_3=\vzero$ pour obtenir une relation.
+
+\indic b. Chercher $\vx_3=\alpha\vx_1+\beta\vx_2$ : deux composantes donnent $\alpha$ et $\beta$, la troisième sert de vérification.
+
+\rep a. $\gamma=0$ uniquement (alors $U_0$ est un plan passant par $\vzero$, de dimension $2$).
+b. Famille \emph{dépendante} (rank $2$) : $\vx_3=2\vx_1-\vx_2$, soit $2\vx_1-\vx_2-\vx_3=\vzero$.
+\end{exo}
+
+\begin{exo}[Matrices as geometric transformations]
+\begin{alerte}
+Question d. : « Which one preserves area? » est au singulier, mais \textbf{deux} matrices conservent les aires : $\mB$ (shear) et
+$\mC$ (reflection). La réponse attendue est sans doute $\mB$, qui conserve les aires \emph{sans} conserver les longueurs ; donner
+les deux en le justifiant.
+% À VÉRIFIER : TD1 ex. 3d, « Which one preserves area? » (singulier) alors que B et C conservent toutes deux les aires
+% (|det B| = |det C| = 1). Vérifié sur le PDF de l'énoncé.
+\end{alerte}
+\outils Produit matrice--vecteur (C1.2) ; les colonnes d'une matrice sont les images de $\ve_1,\ve_2$ (C1.6) ; scaling, shear,
+reflection (C1.8).
+
+\meth a. $\mM\ve_1$ et $\mM\ve_2$ sont les colonnes de $\mM$ ; comme $\vp=\ve_1+\ve_2$, $\mM\vp$ est la somme des deux colonnes
+(linéarité). c. Appliquer $\mB$ à chaque sommet, dans l'ordre. d. Longueurs : comparer $\norm{\mM\vx}_2$ et $\norm{\vx}_2$ (un seul
+vecteur dont la longueur change suffit à dire non). Aires : calculer l'aire de l'image du carré unité (base $\times$ hauteur).
+
+\indic d. Standard (voir C2) : une matrice $2\times2$ multiplie les aires par $\abs{\det\mM}$.
+
+\rep a. $\mA$ : $(2,0)$, $(0,1)$, $(2,1)$ ; $\mB$ : $(1,0)$, $(1,1)$, $(2,1)$ ; $\mC$ : $(-1,0)$, $(0,1)$, $(-1,1)$.
+b. $\mA$ : scaling (étire l'axe $x_1$ d'un facteur $2$) ; $\mB$ : shear horizontal ; $\mC$ : reflection par rapport à l'axe $x_2$.
+c. $(0,0)$, $(1,0)$, $(2,1)$, $(1,1)$ : un parallélogramme. d. Longueurs : $\mC$ seule. Aires : $\mB$ et $\mC$ ($\mA$ les double).
+\end{exo}
+
+\begin{exo}[Composition of transformations]
+\outils Produit matriciel et non-commutativité (C1.2, C1.3) ; ordre de composition (C1.8).
+
+\meth Calculer de droite à gauche : $\mA\mB\vx=\mA(\mB\vx)$. Pour $\mA\mB$ : chaque colonne de $\mA\mB$ est $\mA$ appliquée à la
+colonne correspondante de $\mB$. Contrôle : $(\mA\mB)\vx$ doit redonner le résultat de a.
+
+\rep a. $\mA\mB\vx=(6,2)^\T$, $\mB\mA\vx=(4,2)^\T$. b. $\mA\mB=\sbmat{2&2\\0&1}$, $\mB\mA=\sbmat{2&1\\0&1}$.
+c. Non : $\mA\mB\neq\mB\mA$. d. $\mB$ est appliquée en premier.
+\end{exo}
+
+\begin{exo}[Orthogonal projection]
+\outils Projection sur une droite, résidu orthogonal, projection matrix (C1.26) ; méthode M3 ; l'exemple C1.27 du cours utilise
+les mêmes $\vb$ et $\vx$.
+
+\meth Dérouler M3 : les deux nombres $\vb^\T\vx$ et $\vb^\T\vb$, puis $\pi_U(\vx)$, puis $\vr=\vx-\pi_U(\vx)$. La distance de $\vx$ à
+$U$ est la norme du résidu : $d(\vx,U)=\norm{\vr}_2$. Pour $\mP$ : l'entrée $(i,j)$ de $\vb\vb^\T$ est $b_ib_j$.
+
+\indic Mettre $\frac19$ en facteur partout : les calculs se font sur des entiers.
+
+\rep a. $\pi_U(\vx)=\frac59(1,2,2)^\T=\frac19(5,10,10)^\T$. b. $\vr=\frac19(4,-1,-1)^\T$.
+d. $d(\vx,U)=\frac{\sqrt{18}}{9}=\frac{\sqrt2}{3}\approx0{,}4714$.
+e. $\mP=\dfrac19\sbmat{1&2&2\\2&4&4\\2&4&4}$.
+\end{exo}
+
+\begin{exo}[NumPy practice: transformations and tensors]
+\textbf{Ce que fait le code.}
+\begin{itemize}
+  \item \texttt{xy} est un tableau de shape $(7,2)$ : un point du polygone par \emph{ligne} (une matrice, tensor à deux axes, C1.30).
+  \item Appliquer $\mM$ à tous les points : \texttt{xy @ M.T}. La ligne $\vp^\T$ devient $\vp^\T\mM^\T=(\mM\vp)^\T$ (C1.4).
+  Piège : \texttt{xy @ M} applique $\mM^\T$ ; pour la rotation, cela tourne de $-30^\circ$.
+  \item $\mR(30^\circ)=\sbmat{\cos30^\circ&-\sin30^\circ\\\sin30^\circ&\cos30^\circ}$ : rotation de $30^\circ$ autour de l'origine, sens
+  trigonométrique ; conserve longueurs, angles et aires. $\cos30^\circ=\frac{\sqrt3}{2}\approx0{,}8660$, $\sin30^\circ=\frac12$.
+  \item $\mS=\sbmat{1{,}5&0\\0&0{,}5}$ : scaling, $(x,y)\mapsto(1{,}5\,x\,;\,0{,}5\,y)$ ; le polygone est élargi et aplati.
+  \item $\mH=\sbmat{1&0{,}7\\0&1}$ : shear, $(x,y)\mapsto(x+0{,}7\,y\,;\,y)$ ; les hauteurs ne changent pas, les points de l'axe des $x$
+  sont fixes, le polygone penche vers la droite.
+\end{itemize}
+
+\outils Transformations du plan et composition (C1.8) ; produit matrice--vecteur (C1.2).
+
+\meth À la main, sur un sommet $\vp=(x,y)$ : $\mR\vp=(x\cos\theta-y\sin\theta\,;\,x\sin\theta+y\cos\theta)$. Contrôle pour la rotation :
+$\norm{\mR\vp}_2=\norm{\vp}_2$.
+
+\rep Sommet $(3,6)$ : $\mR\vp\approx(-0{,}402\,;\,6{,}696)$, $\mS\vp=(4{,}5\,;\,3)$, $\mH\vp=(7{,}2\,;\,6)$.
+Sommet $(6,0)$ : $\mR\vp\approx(5{,}196\,;\,3)$, $\mS\vp=(9\,;\,0)$, $\mH\vp=(6\,;\,0)$.
+\end{exo}
+
+\section*{Synthèse : type de question $\to$ méthode}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}X@{}}
+\toprule
+Type de question & Méthode\\\midrule
+Norme, distance, angle entre deux vecteurs & $\norm{\vx}_2=\sqrt{\vx^\T\vx}$, $d=\norm{\vx-\vy}_2$, $\cos\theta=\frac{\vx^\T\vy}{\norm{\vx}\norm{\vy}}$ puis $\arccos$ (C1.22--C1.24).\\
+Orthogonalité, signe de $\vx^\T\vy$ & $\vx^\T\vy=0$ : orthogonaux ; $>0$ angle aigu ; $<0$ angle obtus (C1.24).\\
+Un ensemble est-il un sous-espace ? & Tester $\vzero\in U$ ; si oui, l'écrire comme solutions de $\mA\vx=\vzero$ (kernel) ou vérifier la stabilité par $+$ et $\lambda\cdot$ (C1.31, C1.18).\\
+Famille linéairement indépendante ? & Vecteurs en colonnes, échelonner, compter les pivots ; relation explicite en résolvant le système homogène (C1.15, M1).\\
+Image d'un point, nature d'une transformation & Colonnes $=$ images de $\ve_1,\ve_2$ ; reconnaître scaling, rotation, reflection, shear (C1.6, C1.8).\\
+Longueurs ou aires conservées ? & Comparer $\norm{\mM\vx}$ et $\norm{\vx}$ ; aire de l'image du carré unité (ou $\abs{\det\mM}$, voir C2).\\
+Composition, ordre des transformations & $\mA\mB\vx=\mA(\mB\vx)$ : $\mB$ d'abord ; $\mA\mB\neq\mB\mA$ en général (C1.2, C1.8).\\
+Projection sur une droite, résidu, distance, $\mP$ & Méthode M3 : $\pi_U(\vx)=\frac{\vb^\T\vx}{\vb^\T\vb}\vb$, $\vr=\vx-\pi_U(\vx)$, $d=\norm{\vr}$, $\mP=\frac{\vb\vb^\T}{\vb^\T\vb}$ (C1.26).\\
+Projection sur un plan et vérifications (annale 2024) & Méthode M4 : $\mB^\T\mB\,\bm{\lambda}=\mB^\T\vx$, $\pi_U(\vx)=\mB\bm{\lambda}$ ; vérifier $\vb_i^\T\vr=0$ pour chaque $\vb_i$ (C1.28, C1.29).\\
+$\mA_\Phi$, rank, kernel, image (annales 2024 et 2025) & Méthode M2 : lire $\mA_\Phi$, échelonner, résoudre $\mA_\Phi\vx=\vzero$, span des colonnes, rank--nullity (C1.19, C1.21).\\
+Appliquer une matrice à un tableau de points (NumPy) & Points en lignes : \texttt{xy @ M.T} ; à la main, $\mM\vp$ sommet par sommet.\\\bottomrule
+\end{tabularx}
+
+\end{document}

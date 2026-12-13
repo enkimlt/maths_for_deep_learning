@@ -1,0 +1,247 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales à la fiche ---------------------------
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,babel}
+\newcommand{\valpha}{\bm{\alpha}}
+\newcommand{\vp}{\bm{p}}
+\newcommand{\hmm}[1]{\mathrm{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\tikzset{etat/.style={circle,draw,minimum size=7mm,inner sep=0pt,font=\small},
+         lien/.style={-{Stealth[length=2mm]},semithick}}
+
+\begin{document}
+\fiche{TD5}{Markov chains, PageRank et HMM}{Lab Session 5: PageRank and hidden Markov models}
+
+\textit{À lire avant de chercher le TD. Renvois : « C6.9 » = fiche C6, énoncé n°9 ; « méthode A, B, C » = les trois
+encadrés méthode de la fiche C6. Fiches associées : \textbf{C6} (et C2 pour les eigenvectors, C5 pour Bayes' rule).
+Source : \code{exercices/TD5.pdf} (Lab Session 5 : 4 exercices, 12 questions numérotées de 1 à 12).}
+
+\medskip
+\textbf{Notations du TD.} Elles diffèrent de celles de la lecture : la transition matrix des pages est notée $\mP$
+(lecture : $\mA$), la distribution après $t$ clics $\vp^{(t)}$ (lecture : $\vpi_t$) ; $\mA$ et $\mB$ sont réservées au HMM
+de l'exercice~4, et $\valpha_t$ est le belief. Les distributions sont des vecteurs \textbf{lignes}, placés à
+\textbf{gauche} de la matrice : $\vp^{(t+1)}=\vp^{(t)}\mP$.
+
+\medskip
+\begin{minipage}[c]{0.24\linewidth}
+\centering
+\begin{tikzpicture}
+  \node[etat] (A) at (0,1.6) {A};
+  \node[etat] (B) at (2,1.6) {B};
+  \node[etat] (C) at (2,0) {C};
+  \node[etat] (D) at (0,0) {D};
+  \draw[lien] (A) -- (B);
+  \draw[lien] (A) -- (C);
+  \draw[lien] (B) -- (C);
+  \draw[lien] (C) to[bend left=28] (A);
+  \draw[lien] (D) -- (A);
+  \draw[lien] (D) -- (C);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.73\linewidth}
+\textbf{Le graphe de la figure 1} (redessiné). Six liens : A$\to$B, A$\to$C, B$\to$C, C$\to$A, D$\to$A, D$\to$C. Entre A et
+C il y a \emph{deux} flèches, une dans chaque sens (la flèche courbe va de C vers A). Aucune flèche n'arrive sur D.
+Random surfer : depuis la page $i$, il clique un des $\mathrm{out}(i)$ liens sortants, uniformément, donc
+$P_{ij}=1/\mathrm{out}(i)$ si $i\to j$ et $0$ sinon.
+\end{minipage}
+
+% =================================================================
+\begin{exo}[Constructing the transition matrix (questions 1 et 2)]
+\textbf{Question 1} (états, matrice $\mP$, somme des lignes).
+
+\outils Transition matrix (C6.5) ; étape 1 de la méthode A ; exemple du random surfer (C6.6).
+
+\meth Une \textbf{ligne par page de départ}, dans l'ordre A, B, C, D. Pour la ligne $i$ : compter les liens sortants
+$\mathrm{out}(i)$, puis écrire $1/\mathrm{out}(i)$ dans les colonnes des pages pointées et $0$ ailleurs. Contrôle : chaque
+ligne somme à $1$ (ce sont les lignes qui sont des distributions, pas les colonnes).
+
+\rep États : $S=\{A,B,C,D\}$. $\mathrm{out}(A)=2$, $\mathrm{out}(B)=1$, $\mathrm{out}(C)=1$, $\mathrm{out}(D)=2$ et
+\[\mP=\begin{bmatrix}0&\frac12&\frac12&0\\0&0&1&0\\1&0&0&0\\\frac12&0&\frac12&0\end{bmatrix}
+\qquad\text{(lignes et colonnes dans l'ordre A, B, C, D ; chaque ligne somme à 1).}\]
+
+\textbf{Question 2} (liens entrants, classement naïf).
+
+\meth Les liens entrants de la page $j$ se lisent dans la \textbf{colonne} $j$ de $\mP$ : nombre d'entrées non nulles.
+
+\rep A : 2 (depuis C et D) ; B : 1 (depuis A) ; C : 3 (depuis A, B, D) ; D : 0. Classement par liens entrants :
+C $>$ A $>$ B $>$ D.
+\end{exo}
+
+% =================================================================
+\begin{exo}[Probability propagation (questions 3 à 5)]
+\textbf{Question 3} ($\vp^{(1)}$, $\vp^{(2)}$, page la plus probable après deux clics).
+
+\outils Propagation $\vpi_{t+1}=\vpi_t\mA$ (C6.5) ; méthode A ; exemple C6.6.
+
+\meth $\vp^{(1)}=\vp^{(0)}\mP$ : la composante $j$ est $\vp^{(0)}$ « fois » la \textbf{colonne} $j$ de $\mP$,
+$p^{(1)}_j=\sum_ip^{(0)}_iP_{ij}$. Recommencer avec $\vp^{(1)}$ pour obtenir $\vp^{(2)}$. Contrôler que chaque vecteur
+somme à $1$.
+
+\indic Comme $\vp^{(0)}$ est uniforme, $p^{(1)}_j=\frac14\times(\text{somme de la colonne }j)$. Le nombre moyen de surfers
+sur la page $i$ est $1000\,p^{(t)}_i$.
+
+\rep $\vp^{(1)}=(0.375,\ 0.125,\ 0.5,\ 0)$, soit 375, 125, 500 et 0 surfers en moyenne.
+$\vp^{(2)}=(0.5,\ 0.1875,\ 0.3125,\ 0)$. Après deux clics, la page la plus probable est A.
+
+\textbf{Question 4} (différence entre $P_{ij}$ et $p^{(t)}_i$).
+
+\outils Définition C6.5 ; encadré « Pièges classiques » de C6.
+
+\meth Dire pour chacune : probabilité de quoi, sachant quoi ; dépend-elle de $t$ et de $\vp^{(0)}$ ; qu'est-ce qui
+somme à 1 (une ligne de $\mP$, ou le vecteur $\vp^{(t)}$). Terminer par la formule qui les relie (sum rule).
+
+\textbf{Question 5} (comportement de $\vp^{(t)}$ après beaucoup de clics).
+
+\outils Stationary distribution (C6.7) ; théorème de convergence et power iteration (C6.9) ; exemple C6.10.
+
+\meth Calculer un ou deux pas de plus et regarder si le vecteur se stabilise. Que devient la page D dès le premier clic ?
+La limite $\vpi$ doit vérifier $\vpi=\vpi\mP$ : c'est l'objet de l'exercice 3.
+\end{exo}
+
+% =================================================================
+\begin{exo}[Computing the PageRank (questions 6 à 8)]
+\textbf{Ce que calcule la fonction \code{pagerank(P, tol=1e-8)}}, ligne par ligne :
+\begin{itemize}
+  \item \code{n = P.shape[0]} : le nombre de pages $n$ ; \code{p = np.ones(n) / n} : la distribution initiale uniforme
+  $\vp^{(0)}=(\frac1n,\dots,\frac1n)$.
+  \item \code{p\_next = ...} (à compléter) : \textbf{un pas de propagation}, $\vp^{(k+1)}=\vp^{(k)}\mP$, produit du vecteur
+  ligne \code{p} par la matrice \code{P}, le vecteur à gauche.
+  \item \code{np.linalg.norm(..., ord=1) < tol} (à compléter) : la norme $\ell_1$ de l'écart entre deux itérés
+  successifs, $\sum_i\abs{p^{(k+1)}_i-p^{(k)}_i}$. On s'arrête quand la distribution ne change plus, c'est-à-dire quand
+  $\vp\approx\vp\mP$.
+  \item \code{p = ...} (à compléter) : le nouvel itéré devient l'itéré courant.
+  \item La fonction renvoie l'approximation de $\vpi$ et le nombre de produits effectués.
+\end{itemize}
+C'est la power iteration de C6.9. \textbf{À l'examen} on ne code pas : on fait un ou deux pas à la main (question 3) ou on
+résout $\vpi=\vpi\mP$ (question 6).
+
+\textbf{Question 6} (nombre d'itérations, vecteur PageRank, classement).
+
+\outils PageRank $=$ stationary distribution (C6.7) ; méthode B ; exemple C6.8 ; power iteration (C6.9, C6.10).
+
+\meth À la main : écrire $\vpi=\vpi\mP$ avec $\vpi=(\pi_A,\pi_B,\pi_C,\pi_D)$, une équation par \textbf{colonne} de $\mP$,
+remplacer une équation par $\pi_A+\pi_B+\pi_C+\pi_D=1$, tout exprimer en fonction de $\pi_A$.
+
+\indic La colonne D de $\mP$ est nulle : que vaut $\pi_D$ ? L'énoncé annonce deux contrôles : D a un PageRank nul, A et C
+ont le même.
+
+\rep $\vpi=(0.4,\ 0.2,\ 0.4,\ 0)=\bigl(\frac25,\frac15,\frac25,0\bigr)$. Classement : A et C ex æquo, puis B, puis D. Le code
+s'arrête après $53$ itérations (départ uniforme, \code{tol = 1e-8}).
+
+\textbf{Question 7} (comparer au classement par liens entrants ; pourquoi A a le même PageRank que C).
+
+\outils Idée du PageRank, $\pi_j=\sum_{i\to j}\pi_i/\mathrm{out}(i)$ (C6.7) ; commentaire de l'exemple C6.8 (Courses donne
+toute son importance à Research).
+
+\meth Écrire l'équation de $\pi_A$ (colonne A de $\mP$). Vers qui pointe C, et avec combien de liens sortants ? Un vote
+compte en proportion de l'importance de la page qui le donne, divisée par son nombre de liens sortants.
+
+\textbf{Question 8} (dépendance à $\vp^{(0)}$, à justifier par la Lecture 6).
+
+\outils Théorème de convergence (C6.9) et son hypothèse « $\mP$ primitive » ; remarque C6.11.
+
+\meth Vérifier l'hypothèse avant d'appliquer le théorème : y a-t-il une puissance $\mP^m$ sans aucun zéro ?
+
+\begin{alerte}
+% À VÉRIFIER : la question 8 demande de justifier par le théorème de la Lecture 6 (slides 18 et 41), mais la matrice P
+% du TD n'est pas primitive : sa colonne D est nulle (aucune page ne pointe vers D), donc toutes les puissances P^m ont
+% une colonne nulle. La slide 45 dit elle-même qu'une page sans lien entrant casse les conditions.
+La colonne D de $\mP$ est nulle, donc toute puissance $\mP^m$ a une colonne nulle : $\mP$ n'est \textbf{pas} primitive et
+le théorème C6.9 ne s'applique pas tel quel (la lecture le dit : une page sans lien entrant casse les conditions,
+remarque C6.11). La conclusion attendue reste vraie. Dès le premier clic plus personne n'est sur D, et la chaîne
+restreinte aux pages A, B, C est primitive (fortement connexe, cycles A$\to$C$\to$A de longueur 2 et
+A$\to$B$\to$C$\to$A de longueur 3) : on applique le théorème à cette chaîne à 3 états.
+\end{alerte}
+
+\textbf{Remarque de l'énoncé (damping factor).} $\bm G=d\,\mP+\frac{1-d}{n}\1\1^\T$ avec $d=0.85$ et $n=4$ :
+$G_{ij}=0.85\,P_{ij}+0.0375$ (C6.11). Ligne A (figure 2 de l'énoncé) : $(0.0375,\ 0.4625,\ 0.4625,\ 0.0375)$, de somme 1.
+Pour s'entraîner, hors énoncé : la ligne B de $\bm G$ vaut $(0.0375,\ 0.0375,\ 0.8875,\ 0.0375)$.
+\end{exo}
+
+% =================================================================
+\begin{exo}[Hidden states: one filtering step (questions 9 à 12)]
+Données : trois états cachés (Browsing, Comparing, ReadyToBuy), quatre observations possibles (View, Search,
+AddToCart, Purchase),
+\[\mA=\begin{bmatrix}0.6&0.3&0.1\\0.2&0.6&0.2\\0.1&0.2&0.7\end{bmatrix},\qquad
+\mB=\begin{bmatrix}0.60&0.30&0.10&0.00\\0.20&0.50&0.25&0.05\\0.05&0.10&0.35&0.50\end{bmatrix},\]
+lignes dans l'ordre Browsing, Comparing, ReadyToBuy ; colonnes de $\mB$ : View, Search, AddToCart, Purchase.
+Belief courant : $\valpha_t=(0.50,\ 0.30,\ 0.20)$. Observation suivante : AddToCart.
+
+\textbf{Question 9} (variables cachées et observées ; pourquoi pas une Markov chain ordinaire).
+
+\outils Définition d'un HMM (C6.13) ; question de révision 6 de C6.
+
+\meth Dire ce que le site enregistre et ce qu'il ne voit pas ; rappeler le rôle de $\mA$ (entre états cachés) et de $\mB$
+(d'un état caché vers une observation).
+
+\textbf{Question 10} (prédiction, correction, normalisation).
+
+\outils Forward recursion (C6.16) ; méthode C ; exemple du serveur (C6.17).
+
+\meth Trois étapes, dans cet ordre :
+\begin{enumerate*}[label=(\arabic*)]
+  \item prédiction $\widehat{\valpha}=\valpha_t\mA$ (vecteur ligne à gauche ; la somme reste 1) ;
+  \item correction $\valpha'=\widehat{\valpha}\odot\mB(\hmm{AddToCart})$, produit \emph{terme à terme} par la
+  \textbf{colonne} AddToCart de $\mB$ ;
+  \item normalisation $\valpha_{t+1}=\valpha'/\sum_i\alpha'_i$.
+\end{enumerate*}
+
+\indic $\mB(\hmm{AddToCart})=(0.10,\ 0.25,\ 0.35)$ : c'est une colonne de $\mB$, elle ne somme pas à 1 (ce sont les lignes
+de $\mB$ qui somment à 1). Par exemple $\widehat\alpha(\hmm{Browsing})=0.5\times0.6+0.3\times0.2+0.2\times0.1$ (colonne
+Browsing de $\mA$).
+
+\rep $\widehat{\valpha}=(0.38,\ 0.37,\ 0.25)$ ; $\valpha'=(0.038,\ 0.0925,\ 0.0875)$, de somme $0.218$ ;
+$\valpha_{t+1}\approx(0.174,\ 0.424,\ 0.401)$ (valeurs arrondies).
+
+\textbf{Question 11} (compléter \code{filtering(alpha, A, emission)}).
+
+Ce que calcule chaque ligne :
+\begin{itemize}
+  \item \code{prediction = ...} : $\widehat{\valpha}=\valpha_t\mA$, produit vecteur ligne $\times$ matrice ;
+  \item \code{posterior = ...} : $\valpha'=\widehat{\valpha}\odot\code{emission}$, produit terme à terme, où
+  \code{emission} est le vecteur $\bigl(B_j(o)\bigr)_j$, c'est-à-dire la colonne de $\mB$ de l'action observée ;
+  \item \code{return ...} : $\valpha'$ divisé par la somme de ses composantes.
+\end{itemize}
+Pour vérifier la question 10 : appeler la fonction avec la colonne AddToCart de $\mB$ (la troisième, d'indice 2 en Python).
+
+\textbf{Question 12} (état le plus probable ; pourquoi pas ReadyToBuy).
+
+\outils Bayes' rule : posterior $\propto$ prior $\times$ likelihood (voir C5) ; étape de correction (C6.16).
+
+\meth Comparer, pour Comparing et ReadyToBuy, les deux facteurs du produit $\widehat\alpha(j)\times B_j(\hmm{AddToCart})$ :
+la likelihood ne décide pas seule, la prédiction (le prior) compte autant.
+
+\rep État le plus probable : Comparing ($\approx0.424$), devant ReadyToBuy ($\approx0.401$) et Browsing ($\approx0.174$).
+\end{exo}
+
+% =================================================================
+\section*{Synthèse : type de question $\to$ méthode}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth}X@{}}
+\toprule
+Type de question & Méthode \\
+\midrule
+Écrire la transition matrix d'un graphe & Une ligne par page de départ, $P_{ij}=1/\mathrm{out}(i)$ si $i\to j$ ;
+chaque ligne somme à 1 (C6.5, méthode A). \\
+Compter les liens entrants & Entrées non nulles de la colonne $j$. \\
+Propager une distribution d'un pas & $\vp^{(t+1)}=\vp^{(t)}\mP$, vecteur ligne à gauche ; composante $j$ : produit
+par la colonne $j$ (méthode A). \\
+Stationary distribution, PageRank à la main & $\vpi=\vpi\mP$, une équation par colonne, une équation remplacée par
+$\sum_i\pi_i=1$ (méthode B, C6.8). \\
+PageRank par le code & Power iteration : répéter $\vp\leftarrow\vp\mP$ jusqu'à
+$\norm{\vp^{(k+1)}-\vp^{(k)}}_1<\code{tol}$ (C6.9). \\
+Classement PageRank contre liens entrants & Écrire l'équation de la page : un lien pèse $\pi_i/\mathrm{out}(i)$ (C6.7). \\
+Le résultat dépend-il de $\vp^{(0)}$ ? & Théorème de convergence, après avoir vérifié « $\mP$ primitive » (C6.9) ;
+sinon damping factor (C6.11). \\
+Une ligne de la matrice de Google & $G_{ij}=d\,P_{ij}+\frac{1-d}{n}$ (C6.11). \\
+Une étape de filtering d'un HMM & Prédiction $\valpha_t\mA$, correction par la colonne de $\mB$ de l'observation,
+normalisation (méthode C, C6.17). \\
+État caché le plus probable & $\argmax$ du belief normalisé ; l'expliquer par prior $\times$ likelihood. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}

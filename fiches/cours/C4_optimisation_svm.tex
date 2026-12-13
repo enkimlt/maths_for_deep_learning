@@ -1,0 +1,400 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales -------------------------------------
+\providecommand{\Lag}{\mathfrak{L}}          % Lagrangian (noté \mathcal{L} dans les slides, comme la loss)
+\providecommand{\vtheta}{\bm{\theta}}
+\providecommand{\vlambda}{\bm{\lambda}}
+\providecommand{\vnu}{\bm{\nu}}
+\providecommand{\valpha}{\bm{\alpha}}
+\providecommand{\vxi}{\bm{\xi}}
+\providecommand{\vg}{\bm{g}}
+\providecommand{\vm}{\bm{m}}
+\providecommand{\vs}{\bm{s}}
+\providecommand{\vd}{\bm{d}}
+\providecommand{\vc}{\bm{c}}
+\providecommand{\mQ}{\bm{Q}}
+\providecommand{\mE}{\bm{E}}
+\providecommand{\sign}{\operatorname{sign}}
+\providecommand{\wols}{\vw_{\mathrm{ols}}}
+% Étapes numérotées d'un calcul (exemples de la méthode primal -> dual)
+\newcommand{\etape}[1]{\textbf{#1.}~}
+% Mise en page locale : fiche dense (toute la lecture 4 et ses annexes en 6 pages)
+\makeatletter
+\def\thm@space@setup{\thm@preskip=5pt plus 2pt minus 2pt \thm@postskip=\thm@preskip}
+\renewcommand\section{\@startsection{section}{1}{\z@}{-2.2ex \@plus -1ex \@minus -.2ex}{1.1ex \@plus .2ex}{\normalfont\Large\bfseries}}
+\makeatother
+
+\begin{document}
+\setlength{\abovedisplayskip}{4pt plus 2pt minus 2pt}\setlength{\belowdisplayskip}{4pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{2pt plus 1pt}\setlength{\belowdisplayshortskip}{3pt plus 1pt}
+\fiche{C4}{Optimisation et SVM}{Optimization and support vector machines}
+
+\textit{Sources : Lecture 4, slides 1--57 ; annexes A (AdaGrad, RMSProp, slide 59), B (dualité et KKT, slides 61--63) et
+C (dual du SVM, slides 65--68) ; TD4 et lab SVM. Les gradients viennent de la fiche C3.}
+
+\section*{1. Apprendre, c'est optimiser}
+
+\begin{definition}[Problème d'optimisation]\label{C4:pb}
+Entraîner un modèle, c'est résoudre $\vtheta^\star=\argmin_{\vtheta}\Lc(\vtheta)$. Ingrédients : les \emph{variables}
+($\vtheta$, $\vw$, $b$), l'\emph{objective function} (fonction objectif), les \emph{constraints} (contraintes) d'une solution
+admissible, l'\emph{optimizer} (l'algorithme). Deux formes : \emph{unconstrained} (partie~I) et \emph{constrained} (partie~II, vers le SVM).
+\end{definition}
+
+\section*{2. Gradient descent et ses variantes}
+
+\begin{definition}[Gradient descent]\label{C4:gd}
+Pour $\min_{\vx\in\R^n}f(\vx)$, un algorithme de gradient itère $\vx_{k+1}=\vx_k+\gamma_k\vd_k$, avec une direction $\vd_k$ et
+un \emph{step size} ou \emph{learning rate} (pas) $\gamma_k>0$. $\vd$ est une \emph{descent direction} si $\nabla f(\vx)\,\vd<0$ : un
+pas assez petit le long de $\vd$ fait alors décroître $f$. La direction de plus forte pente est $\vd_k=-\nabla f(\vx_k)^\T$, d'où
+\[\boxed{\vx_{k+1}=\vx_k-\gamma_k\,\nabla f(\vx_k)^\T}\qquad\text{(le gradient est une ligne dans le cours, d'où la transposée ; C3).}\]
+\end{definition}
+
+\begin{exemple}[le learning rate, slides 10 et 12]\label{C4:ex1d}
+$f(w)=\frac12(w-3)^2$, $f'(w)=w-3$. La mise à jour $w_{k+1}=w_k-\gamma(w_k-3)$ donne pour l'erreur
+\[w_{k+1}-3=(1-\gamma)(w_k-3)\qquad\Longrightarrow\qquad w_k-3=(1-\gamma)^k(w_0-3).\]
+Convergence si et seulement si $\abs{1-\gamma}<1$, soit $0<\gamma<2$ : pour $0<\gamma<1$, sans changement de signe (lente si
+$\gamma$ est petit) ; pour $1<\gamma<2$, en oscillant autour de $3$. Pour $\gamma>2$, divergence.
+Avec $w_0=0$, $\gamma=0{,}5$ : $w_1=0-0{,}5\,(0-3)=1{,}5$, puis $w_2=2{,}25$, $w_3=2{,}625$.
+\end{exemple}
+
+\begin{exemple}[une étape sur une quadratique, slide 11]\label{C4:exquad}
+$f(\vx)=\frac12\vx^\T\mQ\vx-\vb^\T\vx$ avec $\mQ=\begin{pmatrix}2&1\\1&20\end{pmatrix}$, $\vb=\begin{pmatrix}5\\3\end{pmatrix}$,
+donc $\nabla f(\vx)^\T=\mQ\vx-\vb$ (C3). Avec $\vx_0=(-3,-1)^\T$ et $\gamma=0{,}085$ :
+\[\nabla f(\vx_0)^\T=\begin{pmatrix}-6-1-5\\-3-20-3\end{pmatrix}=\begin{pmatrix}-12\\-26\end{pmatrix},\qquad
+\vx_1=\begin{pmatrix}-3\\-1\end{pmatrix}-0{,}085\begin{pmatrix}-12\\-26\end{pmatrix}=\begin{pmatrix}-1{,}98\\1{,}21\end{pmatrix}.\]
+La trajectoire zigzague : la courbure est bien plus forte selon $x_2$ ($20$) que selon $x_1$ ($2$). \emph{Hors cours :} sur une
+quadratique, il y a convergence si et seulement si $0<\gamma<2/\lambda_{\max}(\mQ)$ ; ici $\lambda_{\max}\approx20{,}06$, soit $\gamma<0{,}0997$.
+\end{exemple}
+
+\begin{definition}[Batch, mini-batch, stochastic gradient descent]\label{C4:sgd}
+Si $\Lc(\vtheta)=\frac1N\sum_{n=1}^N\Lc_n(\vtheta)$ (une loss par observation), le \emph{full-batch} gradient descent utilise le
+gradient moyen sur tout le dataset, le \emph{mini-batch} celui d'un sous-ensemble $B_k\subset\{1,\dots,N\}$ :
+\[\vtheta_{k+1}=\vtheta_k-\gamma_k\frac1N\sum_{n=1}^N\nabla\Lc_n(\vtheta_k)^\T\qquad\text{ou}\qquad
+\vtheta_{k+1}=\vtheta_k-\gamma_k\frac1{\abs{B_k}}\sum_{n\in B_k}\nabla\Lc_n(\vtheta_k)^\T.\]
+Le \emph{stochastic gradient descent} (SGD) utilise une seule observation tirée au hasard par pas. Batch : trajectoire lisse, pas
+coûteux ; SGD : pas très peu coûteux, trajectoire bruitée ; mini-batch : le compromis du deep learning (gradient par back-propagation, C3).
+\end{definition}
+
+\begin{definition}[Momentum]\label{C4:momentum}
+On garde une « vitesse » qui accumule les gradients passés :
+\[\Delta\vtheta_k=\alpha\,\Delta\vtheta_{k-1}-\gamma_k\nabla\Lc(\vtheta_k)^\T,\qquad\vtheta_{k+1}=\vtheta_k+\Delta\vtheta_k,\qquad\alpha\in[0,1).\]
+$\alpha$ (typiquement $0{,}9$) est la fraction du pas précédent conservée ; $\alpha=0$ redonne le gradient descent. Effet :
+amortit les oscillations en travers d'une vallée étroite, accélère là où le gradient garde le même signe (une bille qui dévale).
+Exemple : $f(w)=\frac12(w-3)^2$, $w_0=0$, $\gamma=\alpha=0{,}5$ : $\Delta w_0=1{,}5$, $w_1=1{,}5$ ;
+$\Delta w_1=0{,}75+0{,}75$, $w_2=3$ ; $\Delta w_2=0{,}75$, $w_3=3{,}75$ (l'élan fait dépasser).
+\end{definition}
+
+\begin{definition}[Adam, et ses prédécesseurs AdaGrad et RMSProp]\label{C4:adam}
+Notons $\vg_k=\nabla\Lc(\vtheta_k)^\T$ ; les opérations $\odot$, $\sqrt{\cdot}$ et la division sont terme à terme.
+\begin{itemize}
+  \item \emph{AdaGrad} (annexe A) : $\vs_k=\vs_{k-1}+\vg_k\odot\vg_k$, $\vtheta_{k+1}=\vtheta_k-\frac{\gamma}{\sqrt{\vs_k}+\epsilon}\odot\vg_k$.
+  Un pas par paramètre, mais $\vs_k$ ne fait que croître : le pas effectif tend vers $0$.
+  \item \emph{RMSProp} (annexe A) : $\vs_k=\beta\vs_{k-1}+(1-\beta)\,\vg_k\odot\vg_k$, $\beta\approx0{,}9$ (moyenne mobile
+  exponentielle) : le pas ne s'éteint plus.
+  \item \emph{Adam} (Adaptive Moment Estimation) = momentum + pas adaptatif par paramètre. Avec $\vm_0=\vv_0=\vzero$ :
+  \[\vm_k=\beta_1\vm_{k-1}+(1-\beta_1)\vg_k,\quad\vv_k=\beta_2\vv_{k-1}+(1-\beta_2)\,\vg_k\odot\vg_k,\quad
+  \hat\vm_k=\frac{\vm_k}{1-\beta_1^k},\quad\hat\vv_k=\frac{\vv_k}{1-\beta_2^k},\]
+  \[\vtheta_{k+1}=\vtheta_k-\frac{\gamma}{\sqrt{\hat\vv_k}+\epsilon}\odot\hat\vm_k.\]
+  $\vm_k$ : direction moyenne (momentum) ; $\vv_k$ : gradient carré moyen. La division par $1-\beta^k$ corrige le biais vers $0$
+  dû à l'initialisation nulle. Défauts : $\beta_1=0{,}9$, $\beta_2=0{,}999$, $\epsilon=10^{-8}$.
+\end{itemize}
+Au premier pas, $\hat\vm_1=\vg_1$ et $\hat\vv_1=\vg_1\odot\vg_1$ : chaque coordonnée bouge de $\gamma\,g_{1,j}/(\abs{g_{1,j}}+\epsilon)\approx\gamma\sign(g_{1,j})$.
+Exemple : $\vg_1=(4,\,-0{,}1)^\T$, $\gamma=0{,}1$ : le paramètre se déplace de $-(0{,}1,\,-0{,}1)^\T$. En pratique (slide 18) : Adam ou
+AdamW (weight decay découplé) par défaut ; SGD + momentum demande plus de réglage mais généralise parfois un peu mieux.
+\end{definition}
+
+\section*{3. Régularisation}
+
+\begin{definition}[Data fit + régularisation]\label{C4:reg}
+$\Lc(\vtheta)=\Lc_{\mathrm{data}}(\vtheta)+\lambda R(\vtheta)$ : ajustement aux données plus contrôle de la complexité ;
+l'hyperparamètre $\lambda\ge0$ règle le compromis.
+\begin{itemize}
+  \item \emph{Ridge} (L2) : $R(\vw)=\norm{\vw}_2^2=\sum_iw_i^2$. Réduit tous les coefficients en douceur, rarement à zéro exactement.
+  \item \emph{Lasso} (L1) : $R(\vw)=\norm{\vw}_1=\sum_i\abs{w_i}$. Peut annuler exactement des coefficients : $\vw$ \emph{sparse},
+  sélection automatique de features. \emph{Elastic Net} : $\lambda_1\norm{\vw}_1+\lambda_2\norm{\vw}_2^2$, combine les deux.
+\end{itemize}
+Géométrie (slides 22--23) : les lignes de niveau de la loss touchent la boule L2 (disque) hors des axes, mais la boule L1 (losange)
+en un coin, où une coordonnée est nulle.
+\end{definition}
+
+\begin{proposition}[Regularization paths, slide 24]\label{C4:paths}
+On suppose le design orthogonal, $\mX^\T\mX=\mI$, et on note $\wols$ le minimiseur de $\norm{\mX\vw-\vy}^2$ (ordinary least
+squares). Pour l'objectif $\norm{\mX\vw-\vy}^2+\lambda R(\vw)$ :
+\[\text{Ridge : }\vw(\lambda)=\frac{\wols}{1+\lambda}\,;\qquad
+\text{Lasso : }w_i(\lambda)=\sign(w_{\mathrm{ols},i})\max\bigl(\abs{w_{\mathrm{ols},i}}-\tfrac\lambda2,\,0\bigr).\]
+Ridge suit une droite vers l'origine, jamais atteinte ; Lasso (\emph{soft-thresholding}) annule la coordonnée $i$ dès que
+$\lambda\ge2\abs{w_{\mathrm{ols},i}}$. Exemple : $\wols=(3,\,0{,}5)^\T$, $\lambda=2$ : ridge $(1,\,0{,}167)^\T$, lasso $(2,\,0)^\T$.
+\end{proposition}
+
+\begin{remarque}[choisir $\lambda$, slides 26--27]\label{C4:lambda}
+$\lambda\to0$ : overfitting (variance élevée) ; $\lambda\to\infty$ : underfitting (biais élevé) ; on choisit $\lambda$ par
+cross-validation, après avoir standardisé les features, sans pénaliser le biais $b$. \texttt{SVC} et \texttt{LogisticRegression}
+(scikit-learn) utilisent $C\propto1/\lambda$ : \textbf{grand $C$ = régularisation faible}. En deep learning, la pénalité L2
+s'appelle \emph{weight decay} ; autres régularisations : early stopping, dropout, data augmentation.
+\end{remarque}
+
+\section*{4. Convexité}
+
+\begin{definition}[Convex set, convex function]\label{C4:convexe}
+$C\subseteq\R^n$ est \emph{convex} si pour tous $\vx,\vy\in C$ et $\alpha\in[0,1]$, $\alpha\vx+(1-\alpha)\vy\in C$ (tout segment reste
+dans $C$). Si $C$ est convex, $f:C\to\R$ est \emph{convex} si
+\[f(\alpha\vx+(1-\alpha)\vy)\le\alpha f(\vx)+(1-\alpha)f(\vy)\qquad\text{pour tous }\vx,\vy\in C,\ \alpha\in[0,1].\]
+Si $f$ est différentiable, la condition du premier ordre est $f(\vy)\ge f(\vx)+\nabla f(\vx)(\vy-\vx)$ (le graphe est au-dessus de
+ses tangentes). Si $f$ est deux fois différentiable, $\nabla^2f(\vx)\succeq0$ (Hessian positive semi-definite, C2 et C3) garantit la convexité.
+\end{definition}
+
+\begin{proposition}[fonctions convexes du machine learning, slide 32]\label{C4:convexML}
+Avec la marge $m=y\,\vw^\T\vx$, $y\in\{-1,+1\}$, sont convexes en $\vw$ : la squared loss $(y-\vw^\T\vx)^2$, la logistic loss
+$\log(1+e^{-m})$, la hinge loss $\max(0,1-m)$, la softmax cross-entropy ; toute norme ($\norm{\vw}_1$) et $\norm{\vw}_2^2$.
+Règles : sont convexes une somme à poids $\ge0$ de fonctions convexes, une fonction convexe d'une application affine
+$\vw\mapsto\vw^\T\vx$, un maximum de fonctions convexes. Donc « loss $+\lambda$ regularizer » est convexe pour ces modèles.
+\textbf{Non convexes} : la loss 0--1, et la loss d'un réseau de neurones en ses poids.
+\end{proposition}
+
+\begin{theoreme}[local = global]\label{C4:global}
+Un minimum local d'une fonction convexe sur un ensemble admissible convexe est un minimum global. Pour $f$ convexe différentiable,
+sans contrainte : $\nabla f(\vx^\star)=\vzero\ \Longrightarrow\ \vx^\star$ est un minimum global (condition du premier ordre de
+\ref{C4:convexe} : $f(\vy)\ge f(\vx^\star)$ pour tout $\vy$).
+\end{theoreme}
+
+\section*{5. Contraintes, Lagrangian et dualité}
+
+\begin{definition}[Forme standard, Lagrangian, dual function, problème dual]\label{C4:lagrangian}
+\emph{Problème primal} (forme standard), de valeur optimale $p^\star$ atteinte en $\vx^\star$ :
+\[\min_{\vx\in\R^n}f(\vx)\quad\text{s.c.}\quad g_i(\vx)\le0\ (i=1,\dots,m),\qquad h_j(\vx)=0\ (j=1,\dots,p).\]
+\emph{Lagrangian} (noté $\Lc$ dans les slides, $\Lag$ ici pour le distinguer de la loss), avec un multiplicateur par contrainte :
+\[\boxed{\Lag(\vx,\vlambda,\vnu)=f(\vx)+\sum_{i=1}^m\lambda_ig_i(\vx)+\sum_{j=1}^p\nu_jh_j(\vx),\qquad\vlambda\ge\vzero,\ \vnu\in\R^p.}\]
+\emph{Dual function} : $\Dc(\vlambda,\vnu)=\inf_{\vx}\Lag(\vx,\vlambda,\vnu)$ (on minimise en $\vx$, multiplicateurs fixés).
+\emph{Problème dual} : chercher la meilleure borne inférieure,
+\[\max_{\vlambda,\vnu}\ \Dc(\vlambda,\vnu)\quad\text{s.c.}\quad\vlambda\ge\vzero,\qquad\text{de valeur }d^\star.\]
+Les annales notent la dual function $g(\lambda)$ : ne pas la confondre avec la contrainte $g(\vx)$.
+\end{definition}
+
+\begin{theoreme}[Weak et strong duality, annexe B]\label{C4:dualite}
+\begin{enumerate}[label=(\roman*)]
+  \item Pour tous $\vlambda\ge\vzero$ et $\vnu$ : $\Dc(\vlambda,\vnu)\le p^\star$. Donc $d^\star\le p^\star$ (\emph{weak duality}, toujours vraie) ;
+  $p^\star-d^\star\ge0$ est le \emph{duality gap}.
+  \item Si le problème est convexe ($f$, $g_i$ convexes, $h_j$ affines) et possède un point strictement admissible (\emph{Slater's
+  condition}), alors $d^\star=p^\star$ (\emph{strong duality}) : résoudre le dual donne l'optimum primal. C'est le cas du SVM.
+\end{enumerate}
+\end{theoreme}
+\begin{idee}
+(i) Si $\vx$ est admissible, $\lambda_ig_i(\vx)\le0$ et $h_j(\vx)=0$, donc $\Dc(\vlambda,\vnu)\le\Lag(\vx,\vlambda,\vnu)\le f(\vx)$ ;
+on prend le meilleur $\vx$ admissible.
+\end{idee}
+
+\begin{theoreme}[Conditions KKT, annexe B]\label{C4:kkt}
+Sous les hypothèses de \ref{C4:dualite}(ii), avec $f$, $g_i$ différentiables, $\vx^\star$ et $(\vlambda^\star,\vnu^\star)$ sont
+optimaux si et seulement si :
+\begin{enumerate}[label=(\arabic*)]
+  \item \emph{stationarity} : $\nabla f(\vx^\star)+\sum_i\lambda_i^\star\nabla g_i(\vx^\star)+\sum_j\nu_j^\star\nabla h_j(\vx^\star)=\vzero$ ;
+  \item \emph{primal feasibility} : $g_i(\vx^\star)\le0$, $h_j(\vx^\star)=0$ ; \quad (3) \emph{dual feasibility} : $\vlambda^\star\ge\vzero$ ;
+  \item[(4)] \emph{complementary slackness} : $\lambda_i^\star\,g_i(\vx^\star)=0$ pour tout $i$.
+\end{enumerate}
+Une contrainte \emph{inactive} à l'optimum ($g_i(\vx^\star)<0$) a donc $\lambda_i^\star=0$ ; si $\lambda_i^\star>0$, elle est
+\emph{active} ($g_i(\vx^\star)=0$). \textbf{Sens de $\lambda$} : dans $\Lag=f+\lambda g$, violer la contrainte ($g(\vx)>0$) coûte
+$\lambda\,g(\vx)$ ; le multiplicateur est \textbf{une pénalité pour la violation de la contrainte} (QCM de l'annale 2025), et il
+mesure à quel point la contrainte pèse sur l'optimum.
+\end{theoreme}
+
+\begin{methode}[Méthode : du problème primal au dual à la main (une contrainte d'inégalité)]
+\begin{enumerate}[start=0]
+  \item \textbf{Forme standard.} Écrire la contrainte sous la forme $g(\vx)\le0$ : $\va^\T\vw\ge b$ devient $b-\va^\T\vw\le0$.
+  \item \textbf{Lagrangian.} $\Lag(\vx,\lambda)=f(\vx)+\lambda\,g(\vx)$, avec $\lambda\ge0$.
+  \item \textbf{Minimiser en $\vx$.} Résoudre $\nabla_{\vx}\Lag=\vzero$ : on obtient $\vx(\lambda)$ en fonction de $\lambda$
+  (c'est bien un minimum car $\Lag$ est convexe en $\vx$).
+  \item \textbf{Dual function.} Remplacer : $\Dc(\lambda)=\Lag(\vx(\lambda),\lambda)$. Elle est concave en $\lambda$ (ici un polynôme de
+  degré 2 à coefficient dominant négatif).
+  \item \textbf{Problème dual.} $\max_{\lambda\ge0}\Dc(\lambda)$. Résoudre $\Dc'(\lambda)=0$, ce qui donne $\tilde\lambda$,
+  \textbf{puis projeter} : $\lambda^\star=\max(0,\tilde\lambda)$.
+  \item \textbf{Retour au primal et vérifications.} $\vx^\star=\vx(\lambda^\star)$ ; vérifier $g(\vx^\star)\le0$, la complementary
+  slackness $\lambda^\star g(\vx^\star)=0$, et $\Dc(\lambda^\star)=f(\vx^\star)$ (strong duality).
+\end{enumerate}
+Si $\Lag$ est \emph{linéaire} en une variable (comme $b$ ou $\xi_n$ dans le SVM), l'infimum vaut $-\infty$ sauf si son coefficient est
+nul : cette condition devient une contrainte du dual.
+\end{methode}
+
+\begin{exemple}[contrainte active]\label{C4:exactive}
+$\min\ x^2+y^2$ \ s.c. \ $x+2y\ge5$.\\
+\etape0 $g(x,y)=5-x-2y\le0$. \quad \etape1 $\Lag(x,y,\lambda)=x^2+y^2+\lambda(5-x-2y)$, $\lambda\ge0$.\\
+\etape2 $\pd{\Lag}{x}=2x-\lambda=0$ et $\pd{\Lag}{y}=2y-2\lambda=0$, donc $x=\frac\lambda2$, $y=\lambda$.\\
+\etape3 $\Dc(\lambda)=\frac{\lambda^2}4+\lambda^2+\lambda\bigl(5-\frac\lambda2-2\lambda\bigr)=5\lambda-\frac54\lambda^2$.\\
+\etape4 $\max_{\lambda\ge0}\,5\lambda-\frac54\lambda^2$ : $\Dc'(\lambda)=5-\frac52\lambda=0$ donne $\tilde\lambda=2\ge0$, donc $\lambda^\star=2$.\\
+\etape5 $(x^\star,y^\star)=(1,2)$ ; $g(1,2)=0$ : contrainte \textbf{active}, $\lambda^\star g=0$ ; $\Dc(2)=10-5=5=f(1,2)$.
+\end{exemple}
+
+\begin{exemple}[contrainte inactive : le piège]\label{C4:exinactive}
+$\min\ (x-1)^2+(y-2)^2$ \ s.c. \ $x+y\le4$.\\
+\etape0 $g(x,y)=x+y-4\le0$. \quad \etape1 $\Lag=(x-1)^2+(y-2)^2+\lambda(x+y-4)$, $\lambda\ge0$.\\
+\etape2 $2(x-1)+\lambda=0$ et $2(y-2)+\lambda=0$, donc $x=1-\frac\lambda2$, $y=2-\frac\lambda2$.\\
+\etape3 $\Dc(\lambda)=\frac{\lambda^2}4+\frac{\lambda^2}4+\lambda(3-\lambda-4)=-\frac{\lambda^2}2-\lambda$.\\
+\etape4 $\Dc'(\lambda)=-\lambda-1=0$ donne $\tilde\lambda=-1<0$, \textbf{interdit}. Sur $\lambda\ge0$, $\Dc$ décroît :
+$\lambda^\star=\max(0,-1)=0$.\\
+\etape5 $(x^\star,y^\star)=(1,2)$, le minimum sans contrainte, admissible ($g=-1<0$) : contrainte \textbf{inactive},
+$\lambda^\star g=0$, $\Dc(0)=0=f(1,2)$. \emph{Réflexe :} tester d'abord si le minimum sans contrainte est admissible ; si oui, $\lambda^\star=0$.
+\end{exemple}
+
+\begin{exemple}[contrainte d'égalité, slide 36]\label{C4:exegalite}
+$\min x^2+y^2$ s.c. $x+y=1$. $\Lag=x^2+y^2+\nu(x+y-1)$, $\nu$ de signe quelconque. Stationnarité : $2x+\nu=0$, $2y+\nu=0$,
+$x+y-1=0$, d'où $x^\star=y^\star=\frac12$, $\nu^\star=-1$. À l'optimum, le gradient de l'objectif est parallèle à la normale de la contrainte.
+\end{exemple}
+
+\begin{definition}[Quadratic program]\label{C4:qp}
+Un \emph{quadratic program} (QP) standard est
+$\ \min_{\vx\in\R^d}\frac12\vx^\T\mQ\vx+\vc^\T\vx$ \ s.c. \ $\mA\vx\le\vb$, $\mE\vx=\vd$.
+Si $\mQ\succeq0$, l'objectif est convexe. Un solveur attend les matrices $(\mQ,\vc,\mA,\vb,\mE,\vd)$ : le travail consiste à
+traduire le problème dans cette forme (TD4, lab). Avec $\mQ=\bm0$, c'est un \emph{linear program} (LP).
+\end{definition}
+
+\begin{exemple}[QP de la slide 40]\label{C4:exqp}
+$\min_{\vx\in\R^2}\frac12\vx^\T\begin{pmatrix}2&1\\1&4\end{pmatrix}\vx+\begin{pmatrix}5\\3\end{pmatrix}^{\!\T}\vx$ s.c.
+$-1\le x_1,x_2\le1$. Le minimum sans contrainte $-\mQ^{-1}\vc=(-\frac{17}7,-\frac17)^\T$ sort de la boîte ($x_1<-1$) : la contrainte
+$x_1\ge-1$ est active. Sur $x_1=-1$, $f(-1,x_2)=2x_2^2+2x_2-4$ est minimale en $x_2=-\frac12$ : $\vx^\star=(-1,-\frac12)^\T$,
+$f(\vx^\star)=-\frac92$ : le point admissible sur la ligne de niveau (une ellipse) la plus basse.
+\end{exemple}
+% À VÉRIFIER : la figure de la slide 40 correspond au signe opposé devant [5 3]^T x (minimum libre à droite de la boîte, en (17/7, 1/7)).
+\begin{alerte}
+Slide 40 : la \emph{figure} ne correspond pas à la \emph{formule}. Elle place le minimum sans contrainte à droite de la boîte et
+l'optimum sur le bord $x_1=1$ : c'est le problème avec $-\binom53^{\!\T}\vx$, de solution $(1,\frac12)^\T$ (symétrique, même
+valeur). On suit ici la formule écrite ; détails dans le corrigé du TD4.
+\end{alerte}
+
+\section*{6. SVM : tout assembler}
+
+\begin{definition}[Classifieur linéaire, marge]\label{C4:marge}
+Labels $y_n\in\{-1,+1\}$, score $f(\vx)=\vw^\T\vx+b$, prédiction $\hat y=\sign(f(\vx))$. L'hyperplan $\vw^\T\vx+b=0$ est orthogonal à
+$\vw$ et sépare les données si $y_n(\vw^\T\vx_n+b)>0$ pour tout $n$. La \emph{signed margin} du point $n$ est
+$t_n=y_n(\vw^\T\vx_n+b)$ (notée $m_i$ dans le lab). La distance d'un point à l'hyperplan est $\abs{\vw^\T\vx+b}/\norm{\vw}$ (lab ; C1) ;
+les hyperplans $\vw^\T\vx+b=+1$ et $\vw^\T\vx+b=-1$ sont donc distants de
+\[\boxed{\text{margin}=\frac2{\norm{\vw}}}\]
+\end{definition}
+
+\begin{definition}[Hard-margin SVM]\label{C4:hard}
+Maximiser la marge $2/\norm{\vw}$ revient à minimiser $\norm{\vw}$ :
+\[\min_{\vw,b}\ \frac12\norm{\vw}^2\quad\text{s.c.}\quad y_n(\vw^\T\vx_n+b)\ge1,\quad n=1,\dots,N.\]
+C'est un QP convexe, qui n'a de solution que si les données sont linéairement séparables. Seuls les points sur les bords de la
+« rue » (les \emph{support vectors}) déterminent la solution.
+\end{definition}
+
+\begin{definition}[Soft-margin SVM]\label{C4:soft}
+Pour des données non séparables, on autorise des violations mesurées par des \emph{slack variables} $\xi_n\ge0$ :
+\[\min_{\vw,b,\vxi}\ \frac12\norm{\vw}^2+C\sum_{n=1}^N\xi_n\quad\text{s.c.}\quad y_n(\vw^\T\vx_n+b)\ge1-\xi_n,\quad\xi_n\ge0.\]
+$\xi_n=0$ : bien classé, hors de la marge ; $0<\xi_n<1$ : bien classé mais dans la marge ; $\xi_n>1$ : mal classé (lab).
+\textbf{Petit $C$} : on préfère une marge large (régularisation forte, plus de support vectors). \textbf{Grand $C$} : les violations
+coûtent cher (régularisation faible, on se rapproche du hard margin).
+\end{definition}
+
+\begin{proposition}[Formulation hinge loss et subgradient]\label{C4:hinge}
+À $(\vw,b)$ fixés, le plus petit slack admissible est $\xi_n=\max(0,1-t_n)$. Le soft-margin SVM équivaut donc au problème sans contrainte
+\[\min_{\vw,b}\ \frac12\norm{\vw}^2+C\sum_{n=1}^N\max\bigl\{0,\,1-y_n(\vw^\T\vx_n+b)\bigr\},\qquad\text{hinge loss : }\ell(t)=\max(0,1-t).\]
+$\ell(t)=0$ si $t\ge1$ (bien classé, hors marge) ; $0<\ell<1$ si $0<t<1$ (bien classé, dans la marge) ; $\ell>1$ si $t<0$
+(mal classé). C'est un substitut convexe de la loss 0--1. Elle n'est pas différentiable en $t=1$ : on utilise un \emph{subgradient}.
+Pour une observation, $\Lc_i(\vw,b)=\frac12\norm{\vw}^2+C\max\{0,1-y_i(\vw^\T\vx_i+b)\}$ :
+\[\begin{array}{lll}
+y_i(\vw^\T\vx_i+b)\ge1: & \partial_{\vw}\Lc_i=\vw, & \partial_b\Lc_i=0,\\[2pt]
+y_i(\vw^\T\vx_i+b)<1: & \partial_{\vw}\Lc_i=\vw-C\,y_i\vx_i, & \partial_b\Lc_i=-C\,y_i.
+\end{array}\]
+Le SGD du lab applique $\vw\leftarrow\vw-\eta\,\partial_{\vw}\Lc_i$, $b\leftarrow b-\eta\,\partial_b\Lc_i$, une observation à la fois.
+\end{proposition}
+
+\begin{theoreme}[Dual du SVM, slides 50 et 65--68]\label{C4:dualsvm}
+Le dual du soft-margin SVM a une variable $\alpha_n$ par observation :
+\[\max_{\valpha}\ \sum_{i=1}^N\alpha_i-\frac12\sum_{i=1}^N\sum_{j=1}^N\alpha_i\alpha_jy_iy_j\inner{\vx_i}{\vx_j}\quad\text{s.c.}\quad
+\sum_{i=1}^N\alpha_iy_i=0,\qquad0\le\alpha_i\le C.\]
+On retrouve $\vw=\sum_{i=1}^N\alpha_iy_i\vx_i$ : seuls les points avec $\alpha_i>0$, les \emph{support vectors}, y contribuent. Puis
+$b=y_i-\vw^\T\vx_i$ pour un support vector « libre » ($0<\alpha_i<C$), qui est exactement sur la marge (lab).
+Lecture des multiplicateurs : $\alpha_i=0$, point bien classé au-delà de la marge ; $0<\alpha_i<C$, point exactement sur la marge ;
+$\alpha_i=C$, point dans la marge ou mal classé. Hard margin : même dual sans la borne $\alpha_i\le C$ (standard).
+\end{theoreme}
+\begin{idee}
+C'est la méthode ci-dessus. Contraintes en « $\le0$ » : $1-\xi_n-y_n(\vw^\T\vx_n+b)\le0$ et $-\xi_n\le0$, multiplicateurs
+$\alpha_n\ge0$, $\gamma_n\ge0$ :
+$\Lag=\frac12\norm{\vw}^2+C\sum_n\xi_n-\sum_n\alpha_n\bigl[y_n(\vw^\T\vx_n+b)-1+\xi_n\bigr]-\sum_n\gamma_n\xi_n$.
+(D1) $\pd{\Lag}{\vw}=\vzero$ : $\vw=\sum_n\alpha_ny_n\vx_n$ ; (D2) $\pd{\Lag}{b}=0$ : $\sum_n\alpha_ny_n=0$ ;
+(D3) $\pd{\Lag}{\xi_n}=0$ : $C-\alpha_n-\gamma_n=0$. On reporte (D1) dans $\Lag$ ; (D2) et (D3) annulent les termes en $b$ et $\xi_n$ ;
+$\alpha_n,\gamma_n\ge0$ et (D3) donnent $0\le\alpha_n\le C$.
+\end{idee}
+
+\begin{exemple}[SVM à deux points, par le dual]\label{C4:exsvm}
+$\vx_1=(2,2)^\T$, $y_1=+1$ ; $\vx_2=(0,0)^\T$, $y_2=-1$ (hard margin). La contrainte $\alpha_1-\alpha_2=0$ donne $\alpha_1=\alpha_2=\alpha$.
+Seul $\inner{\vx_1}{\vx_1}=8$ est non nul : l'objectif dual vaut $2\alpha-\frac12\cdot8\alpha^2=2\alpha-4\alpha^2$, maximal en
+$\alpha=\frac14$. Alors $\vw=\frac14\vx_1-\frac14\vx_2=(\frac12,\frac12)^\T$, $b=y_1-\vw^\T\vx_1=1-2=-1$. Vérification :
+$f(\vx_1)=1$, $f(\vx_2)=-1$ (les deux points sont sur la marge) ; marge $=2/\norm{\vw}=2\sqrt2\approx2{,}83$, la distance entre les deux points.
+\end{exemple}
+
+\begin{remarque}[pourquoi passer par le dual ? slides 51--52]\label{C4:pourquoi}
+(1)~Taille : $N$ variables (une par point) au lieu de $d$ (une par feature), contraintes simples, QP standard ; utile si $d\gg N$.
+(2)~Kernels : les données n'apparaissent que par les $\vx_i^\T\vx_j$. (3)~Solution sparse : la plupart des $\alpha_i$ sont nuls.
+(4)~Multiplicateurs interprétables. Limite : matrice $N\times N$ ; pour $N$ très grand, on préfère le primal (hinge loss + SGD).
+\end{remarque}
+
+\begin{definition}[Kernel et kernel trick]\label{C4:kernel}
+Comme le dual n'utilise les données que par $\inner{\vx_i}{\vx_j}$, on remplace chaque produit scalaire par un \emph{kernel} (noyau ;
+sans rapport avec le kernel $\ker$ d'une application linéaire, C1) : $k(\vx_i,\vx_j)=\inner{\phi(\vx_i)}{\phi(\vx_j)}$,
+où $\phi$ envoie les données dans un \emph{feature space} de plus grande dimension où les classes peuvent devenir linéairement
+séparables, \textbf{sans jamais calculer $\phi(\vx)$}. Prédiction : $f(\vx)=\sum_{i\in SV}\alpha_iy_i\,k(\vx_i,\vx)+b$.
+Kernel valide : matrice de Gram $K_{ij}=k(\vx_i,\vx_j)$ symétrique positive semi-definite. Exemples : polynomial
+$(\vx^\T\vy+c)^d$ ; Gaussian RBF $k(\vx_i,\vx_j)=\exp\bigl(-\gamma\norm{\vx_i-\vx_j}^2\bigr)$, similarité qui vaut $1$ pour des points
+identiques et tend vers $0$ quand ils s'éloignent ($\phi$ de dimension infinie) ; grand $\gamma$ : frontière très locale
+(overfitting) ; petit $\gamma$ : frontière lisse.
+\end{definition}
+
+\section*{7. Questions de révision}
+
+\textit{Questions rédigées pour la fiche, absentes du cours (la lecture 4 n'a pas de review questions), d'après le guide de révision
+(« write a Lagrangian, solve a constrained problem, and explain the dual problem ; describe gradient descent and its variants »).}
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+  \item \textbf{QCM.} Pour $f(w)=\frac12(w-3)^2$, quel learning rate fait diverger le gradient descent ? (A) $0{,}3$ \ (B) $1{,}7$ \ (C) $2{,}1$.
+  \emph{(C)} : l'erreur est multipliée par $1-\gamma$, soit $0{,}7$ ; $-0{,}7$ (oscille, converge) ; $-1{,}1$ (diverge) (\ref{C4:ex1d}).
+  \item \textbf{Batch, mini-batch, SGD ?} Gradient moyen sur tout le dataset, sur un sous-ensemble, sur une seule observation :
+  de moins en moins coûteux, de plus en plus bruité (\ref{C4:sgd}).
+  \item \textbf{QCM.} Adam combine : (A) momentum et learning rate par paramètre \ (B) L1 et L2 \ (C) batch et SGD.
+  \emph{(A)} (\ref{C4:adam}). Le momentum ajoute au pas une fraction $\alpha$ du pas précédent (\ref{C4:momentum}).
+  \item \textbf{QCM.} Quelle pénalité donne des poids exactement nuls ? (A) L2 \ (B) L1 \ (C) aucune.
+  \emph{(B)} : la boule L1 a des coins sur les axes (\ref{C4:reg}, \ref{C4:paths}) ; L2 rétrécit sans annuler.
+  \item \textbf{QCM.} Laquelle n'est pas convexe ? (A) hinge loss \ (B) $\norm{\vw}_1$ \ (C) la loss d'un réseau de neurones en ses poids.
+  \emph{(C)} (\ref{C4:convexML}). Intérêt de la convexité : tout minimum local est global (\ref{C4:global}).
+  \item \textbf{Lagrangian de $\min f$ s.c. $g\le0$, $h=0$ ?} $\Lag=f+\lambda g+\nu h$, $\lambda\ge0$, $\nu$ de signe quelconque (\ref{C4:lagrangian}).
+  \item \textbf{Expliquer le problème dual.} $\Dc(\lambda)=\inf_{\vx}\Lag$ minore $p^\star$ pour tout $\lambda\ge0$ ; le dual cherche
+  la meilleure borne, $\max_{\lambda\ge0}\Dc(\lambda)$. Toujours $d^\star\le p^\star$ ; égalité si le problème est convexe (Slater) (\ref{C4:dualite}).
+  \item \textbf{QCM.} Le multiplicateur $\lambda$ représente : (A) une pénalité pour la violation de la contrainte \ (B) le vecteur de
+  poids \ (C) le biais. \emph{(A)} (\ref{C4:kkt}). Et $\lambda^\star=0$ signifie que la contrainte est inactive (\ref{C4:exinactive}).
+  \item \textbf{QCM.} Quand $C$ diminue dans un soft-margin SVM : (A) la marge s'élargit, plus de support vectors \ (B) la marge
+  rétrécit \ (C) rien ne change. \emph{(A)} (\ref{C4:soft}). Hard margin : aucune violation, données séparables obligatoires (\ref{C4:hard}).
+  \item \textbf{Hinge loss pour une marge $t=0{,}4$ ?} $\max(0,1-0{,}4)=0{,}6$ : bien classé mais dans la marge. C'est un substitut
+  convexe de la loss 0--1 (\ref{C4:hinge}).
+  \item \textbf{Pourquoi le dual ? Un support vector ?} $N$ variables, kernels, solution sparse (\ref{C4:pourquoi}). Support
+  vector : point avec $\alpha_i>0$, sur ou dans la marge ; eux seuls déterminent $\vw$ (\ref{C4:dualsvm}).
+  \item \textbf{Kernel trick ?} Remplacer $\inner{\vx_i}{\vx_j}$ par $k(\vx_i,\vx_j)=\inner{\phi(\vx_i)}{\phi(\vx_j)}$ : frontière non
+  linéaire sans calculer $\phi$, possible car le dual ne dépend que des produits scalaires (\ref{C4:kernel}).
+\end{enumerate}
+
+\begin{piege}
+\begin{itemize}
+  \item \textbf{Signe de la contrainte.} Passer à $g(\vx)\le0$ avant d'écrire $\Lag$ : $\va^\T\vw\ge b$ donne
+  $\lambda(b-\va^\T\vw)$, pas $\lambda(\va^\T\vw-b)$.
+  \item \textbf{Oublier $\lambda\ge0$.} Si $\Dc'(\lambda)=0$ donne $\tilde\lambda<0$, la réponse est $\lambda^\star=0$, pas $\tilde\lambda$.
+  Exemple \ref{C4:exinactive} : $\min(x-1)^2+(y-2)^2$ s.c. $x+y\le4$ ; $\Dc'(\lambda)=0$ donne $-1$, donc $\lambda^\star=0$ : le
+  minimum sans contrainte $(1,2)$ est déjà admissible, la contrainte est inactive.
+  \item On \emph{minimise} $\Lag$ en $\vx$, puis on \emph{maximise} $\Dc$ en $\lambda$. $\frac12\norm{\vw}^2$ et $\norm{\vw}^2$ ne donnent
+  pas le même $\vw(\lambda)$ ($\lambda\va$ contre $\frac\lambda2\va$) : refaire le gradient à chaque fois.
+  \item \textbf{$C$ n'est pas $\lambda$.} Grand $C$ = régularisation \emph{faible} (\ref{C4:lambda}, \ref{C4:soft}).
+  \item Marge $=2/\norm{\vw}$, pas $2/\norm{\vw}^2$ ni $1/\norm{\vw}$ (la demi-largeur). Un point avec $0<t<1$ est bien classé
+  mais sa hinge loss est $>0$.
+  \item Labels du SVM dans $\{-1,+1\}$, pas $\{0,1\}$. Si $y_i(\vw^\T\vx_i+b)\ge1$, le subgradient en $\vw$ vaut $\vw$, pas $\vzero$.
+\end{itemize}
+\end{piege}
+
+\begin{liens}
+\begin{itemize}
+  \item \textbf{C1} : produit scalaire, norme, distance à un hyperplan. \textbf{C2} : $\mQ\succeq0$ se lit sur les eigenvalues, qui
+  fixent aussi le learning rate admissible sur une quadratique ; une matrice de Gram est symétrique PSD.
+  \item \textbf{C3} : gradients ($\nabla_{\vw}\norm{\vw}^2=2\vw^\T$, $\nabla_{\vx}\frac12\vx^\T\mQ\vx=\vx^\T\mQ$ si $\mQ$ est symétrique) et
+  back-propagation, qui fournit le gradient aux optimizers. \textbf{C5}, \textbf{C7}, \textbf{C8} : maximum likelihood,
+  cross-entropy loss, PCA et VAE sont aussi des problèmes d'optimisation.
+\end{itemize}
+\end{liens}
+
+\end{document}

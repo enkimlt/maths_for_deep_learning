@@ -1,0 +1,262 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+\newtcolorbox{resultat}{enhanced,breakable,sharp corners,boxrule=0.5pt,colback=white,colframe=black,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newcommand{\question}[2]{\par\medskip\noindent\textbf{\ifx\relax#1\relax Question.\else Question~#1.\fi}~\textit{#2}\par\smallskip}
+% Renvois vers les fiches de cours (numéros vérifiés dans les PDF compilés)
+\newcommand{\refMatrice}{C1.6}
+\newcommand{\refRang}{C1.15, C1.16}
+\newcommand{\refNoyau}{C1.18}
+\newcommand{\refRangNoyau}{C1.19}
+\newcommand{\refSVD}{C2.11}
+\newcommand{\refChain}{C3.4, C3.6}
+\newcommand{\refDual}{C4.14}
+\newcommand{\refGauss}{C5.17}
+\newcommand{\refNB}{C5.12}
+\newcommand{\refEntropie}{C7.3}
+\begin{document}
+\fiche{E25c}{Corrigé de l'annale 2025}{Exam Mathematics for Deep Learning, December 2025}
+
+\textit{Sujet : \texttt{examens/Exam2025.pdf} (1 h 30, calculatrice autorisée, 20 points). \textbf{Examen blanc du
+bloc 8 : ne pas ouvrir ce corrigé avant d'avoir fait le sujet en 1 h 30.} Chaque réponse écrit la formule avant les
+nombres. Renvois : « C2.9 » = fiche C2, énoncé n°9.}
+
+\medskip
+\begin{tabularx}{\linewidth}{@{}lXr@{}}
+\toprule
+Exercice & Contenu & Points\\
+\midrule
+1 & Application linéaire de rang 1 : transformation matrix, rank, kernel et image, singular values & 5\\
+2 & Lagrangian, dual function, problème dual, QCM sur $\lambda$ & 4\\
+3 & Jacobians de $g = \varphi(\mC\vx)$ et $h = \mD g(\vx)$, avec $\varphi$ = ReLU & 4\\
+4 & Gaussienne et transformation affine avec bruit, deux QCM & 4\\
+5 & Priors, entropie en bits, Naive Bayes à trois features & 3\\
+\bottomrule
+\end{tabularx}
+
+% ====================================================================
+\section*{Exercice 1 -- Application linéaire de rang 1 (5 points)}
+
+$\Phi : \R^2\to\R^2$, $\Phi(x_1, x_2) = (x_1 + x_2,\ x_1 + x_2)$.
+
+\question{(a)}{Transformation matrix $\mA_\Phi$.}
+Les colonnes de $\mA_\Phi$ sont les images de la base canonique (\refMatrice) : $\Phi(\bm{e}_1) = (1,1)^\T$ et
+$\Phi(\bm{e}_2) = (1,1)^\T$.
+\begin{resultat}
+\[ \mA_\Phi = \begin{bmatrix}1 & 1\\ 1 & 1\end{bmatrix}. \]
+\end{resultat}
+
+\question{(b)}{Rank de $\mA_\Phi$.}
+Les deux colonnes sont égales : une seule colonne indépendante. Par échelonnement, $L_2\leftarrow L_2 - L_1$ donne
+$\begin{bmatrix}1&1\\0&0\end{bmatrix}$, qui a un seul pivot (\refRang). On a aussi $\det(\mA_\Phi) = 1 - 1 = 0$ avec
+$\mA_\Phi\neq 0$.
+\begin{resultat}
+$\rk(\mA_\Phi) = 1$.
+\end{resultat}
+
+\question{(c)}{Kernel et image de $\Phi$, et leurs dimensions.}
+\emph{Kernel.} $\mA_\Phi\vx = \vzero$ se réduit à une seule équation, $x_1 + x_2 = 0$, soit $x_2 = -x_1$ (\refNoyau) :
+\[ \ker(\Phi) = \left\{ t\begin{bmatrix}1\\-1\end{bmatrix} : t\in\R \right\}. \]
+
+\emph{Image.} L'image est engendrée par les colonnes de $\mA_\Phi$, toutes deux égales à $(1,1)^\T$.
+
+\emph{Contrôle} par le rank--nullity theorem (\refRangNoyau) : $\dim\ker(\Phi) + \dim\Ima(\Phi) = 1 + 1 = 2 = \dim\R^2$.
+\begin{resultat}
+\[ \ker(\Phi) = \spn\left\{\begin{bmatrix}1\\-1\end{bmatrix}\right\}\ \text{(dimension 1)},\qquad
+   \Ima(\Phi) = \spn\left\{\begin{bmatrix}1\\1\end{bmatrix}\right\}\ \text{(dimension 1)}. \]
+$\Phi$ n'est ni injective ni surjective : toute la droite $x_2 = -x_1$ est envoyée sur $\vzero$, et seules les sorties
+de la droite $y_1 = y_2$ sont atteintes.
+\end{resultat}
+
+\question{(d)}{Singular values et matrice $\mSigma$.}
+Les singular values sont les racines carrées des eigenvalues de $\mA^\T\mA$ (\refSVD), avec $\mA = \mA_\Phi$.
+\begin{align*}
+\mA^\T\mA &= \begin{bmatrix}1&1\\1&1\end{bmatrix}\begin{bmatrix}1&1\\1&1\end{bmatrix}
+           = \begin{bmatrix}2&2\\2&2\end{bmatrix}\\
+\lambda^2 - \tr\,\lambda + \det &= \lambda^2 - 4\lambda + 0 = \lambda(\lambda - 4) = 0
+  \quad\Rightarrow\quad \lambda_1 = 4,\ \ \lambda_2 = 0 .
+\end{align*}
+\begin{resultat}
+\[ \sigma_1 = \sqrt{4} = 2,\qquad \sigma_2 = \sqrt{0} = 0,\qquad
+   \mSigma = \begin{bmatrix}2 & 0\\ 0 & 0\end{bmatrix}. \]
+\end{resultat}
+\emph{Contrôles :} une seule singular value non nulle, comme le rank ; $\sigma_1^2 + \sigma_2^2 = 4$ = somme des carrés
+des coefficients de $\mA$ ; $\sigma_1\sigma_2 = 0 = \abs{\det\mA}$.
+
+\begin{remarque}[non demandé]
+$\vv_1 = \tfrac{1}{\sqrt2}(1,1)^\T$, $\vu_1 = \mA\vv_1/\sigma_1 = \tfrac{1}{\sqrt2}(1,1)^\T$. Comme $\sigma_2 = 0$, la formule
+$\vu_2 = \mA\vv_2/\sigma_2$ ne s'applique pas : on complète par des vecteurs unitaires orthogonaux,
+$\vv_2 = \vu_2 = \tfrac{1}{\sqrt2}(1,-1)^\T$. D'où $\mA = 2\,\vu_1\vv_1^\T$.
+\end{remarque}
+
+% ====================================================================
+\section*{Exercice 2 -- Lagrangian et dualité (4 points)}
+
+Minimiser $f(\vw) = \norm{\vw}_2^2$ sous la contrainte $\va^\T\vw \ge b$, avec $\vw, \va\in\R^n$ et $b\in\R$.
+
+\question{(a)}{Lagrangian.}
+On met la contrainte sous la forme standard « $\le 0$ » : $\va^\T\vw \ge b \iff b - \va^\T\vw \le 0$. On lui associe
+un multiplicateur $\lambda\ge 0$ (\refDual).
+\begin{resultat}
+\[ \Lc(\vw, \lambda) = \vw^\T\vw + \lambda\,(b - \va^\T\vw), \qquad \lambda\ge 0 . \]
+\end{resultat}
+
+\question{(b)}{Dual function $g(\lambda)$, en minimisant le Lagrangian sur $\vw$.}
+À $\lambda$ fixé, $\Lc$ est convexe en $\vw$ : le minimum est au point où le gradient s'annule. Avec l'indication
+$\dd\norm{\vw}_2^2/\dd\vw = 2\vw$,
+\[ \nabla_{\vw}\Lc = 2\vw - \lambda\va = \vzero \quad\Rightarrow\quad \vw = \tfrac{\lambda}{2}\,\va . \]
+On remplace :
+\begin{align*}
+g(\lambda) &= \tfrac{\lambda^2}{4}\va^\T\va + \lambda b - \lambda\,\va^\T\!\left(\tfrac{\lambda}{2}\va\right)\\
+           &= \tfrac{\lambda^2}{4}\norm{\va}^2 - \tfrac{\lambda^2}{2}\norm{\va}^2 + \lambda b .
+\end{align*}
+\begin{resultat}
+\[ g(\lambda) = -\frac{\norm{\va}_2^2}{4}\,\lambda^2 + b\,\lambda \qquad\text{(fonction concave de $\lambda$).} \]
+\end{resultat}
+
+\question{(c)}{Problème dual et $\lambda^\star$.}
+Le problème dual est
+\[ \max_{\lambda\ge 0}\ g(\lambda) = \max_{\lambda\ge 0}\ \left(-\frac{\norm{\va}^2}{4}\lambda^2 + b\lambda\right). \]
+On annule la dérivée, puis on vérifie le signe :
+\[ g'(\lambda) = -\frac{\norm{\va}^2}{2}\lambda + b = 0 \quad\Rightarrow\quad \lambda = \frac{2b}{\norm{\va}^2}
+   \qquad (\va\neq\vzero). \]
+\begin{resultat}
+Si $b > 0$ : $\ \lambda^\star = \dfrac{2b}{\norm{\va}_2^2} > 0$.\qquad
+Si $b \le 0$ : la valeur trouvée est négative ou nulle, donc $\lambda^\star = 0$.
+\end{resultat}
+\emph{Retour au primal} (cas $b>0$) : $\vw^\star = \tfrac{\lambda^\star}{2}\va = \dfrac{b}{\norm{\va}^2}\,\va$. La contrainte est
+active, $\va^\T\vw^\star = b$, et les deux valeurs optimales coïncident :
+$f(\vw^\star) = \dfrac{b^2}{\norm{\va}^2} = g(\lambda^\star)$ (strong duality). Si $b\le 0$, $\vw^\star = \vzero$ est admissible
+et la contrainte est inactive.
+
+\question{(d)}{QCM : que représente la dual variable $\lambda$ dans un contexte de régularisation ?}
+\begin{resultat}
+Réponse \textbf{(A)} : \emph{a penalty for violating constraints}.
+\end{resultat}
+Dans $\Lc$, le terme $\lambda\,(b - \va^\T\vw)$ est positif quand la contrainte est violée : $\lambda$ est le prix payé
+par unité de violation. Les réponses (B) et (C) désignent des variables du problème primal ($\vw$) ou du modèle (le
+biais), pas le multiplicateur.
+
+% ====================================================================
+\section*{Exercice 3 -- Jacobians d'une couche ReLU (4 points)}
+
+$g(\vx) = \varphi(\mC\vx)$ avec $\vx\in\R^d$, $\mC\in\R^{k\times d}$, $\varphi(u) = \max(0, u)$ élément par élément ;
+$h(\vx) = \mD g(\vx)$ avec $\mD\in\R^{r\times k}$.
+
+\question{(a)}{Dimensions de $\nabla g(\vx)$ et $\nabla h(\vx)$.}
+On suit les dimensions :
+\[
+\vx\in\R^d \ \xrightarrow{\ \mC\ }\ \vu = \mC\vx\in\R^k \ \xrightarrow{\ \varphi\ }\ g(\vx)\in\R^k
+\ \xrightarrow{\ \mD\ }\ h(\vx)\in\R^r .
+\]
+Le Jacobian a une ligne par sortie et une colonne par entrée (\refChain).
+\begin{resultat}
+$g : \R^d\to\R^k$ donc $\nabla g(\vx)\in\R^{k\times d}$ ;\qquad $h : \R^d\to\R^r$ donc $\nabla h(\vx)\in\R^{r\times d}$.
+\end{resultat}
+
+\question{(b)}{Calcul de $\nabla h(\vx)$ par la chain rule.}
+\begin{align*}
+\pd{\vu}{\vx} &= \mC\in\R^{k\times d} && \text{(application linéaire)}\\
+\pd{\varphi(\vu)}{\vu} &= \diag\bigl(\varphi'(u_1),\dots,\varphi'(u_k)\bigr)\in\R^{k\times k} && \text{(element-wise)}\\
+\pd{h}{g} &= \mD\in\R^{r\times k} && \text{(application linéaire)}
+\end{align*}
+avec $\varphi'(u_i) = 1$ si $u_i > 0$ et $0$ sinon (rappel de l'énoncé). La chain rule donne d'abord
+$\nabla g(\vx) = \diag\bigl(\varphi'(\mC\vx)\bigr)\,\mC$, puis :
+\begin{resultat}
+\[ \nabla h(\vx) = \mD\,\diag\bigl(\varphi'(\mC\vx)\bigr)\,\mC \ \in\R^{r\times d},
+\qquad [\nabla h(\vx)]_{ij} = \sum_{l\,:\,(\mC\vx)_l > 0} D_{il}\,C_{lj} . \]
+\end{resultat}
+\emph{Contrôle des dimensions :} $(r\times k)(k\times k)(k\times d) = r\times d$.
+\emph{Lecture :} la matrice diagonale ne contient que des 0 et des 1 ; elle efface les lignes de $\mC$ (les neurones)
+dont la pré-activation $(\mC\vx)_l$ est négative ou nulle.
+
+% ====================================================================
+\section*{Exercice 4 -- Gaussienne et transformation affine (4 points)}
+
+$X\sim\Nc(\vmu_X, \mSigma_X)$ avec $\vmu_X = (1, 2)^\T$, $\mSigma_X = \begin{bmatrix}2&1\\1&2\end{bmatrix}$ ;
+$Y = \mA X + \vb + \varepsilon$ avec $\mA = \begin{bmatrix}1&2\\0&1\end{bmatrix}$, $\vb = (1,-1)^\T$,
+$\varepsilon\sim\Nc(\vzero, \mSigma_\varepsilon)$, $\mSigma_\varepsilon = \mI_2$.
+
+\question{(a)}{Loi de $Y$ : vecteur moyenne et matrice de covariance.}
+On suppose, comme c'est l'usage, que le bruit $\varepsilon$ est indépendant de $X$. Une transformation affine d'une
+Gaussienne est gaussienne, et la somme de deux Gaussiennes indépendantes aussi (\refGauss) :
+\[ Y \sim \Nc\bigl(\mA\vmu_X + \vb,\ \ \mA\mSigma_X\mA^\T + \mSigma_\varepsilon\bigr). \]
+\emph{Moyenne.} $\E[\varepsilon] = \vzero$, donc
+\[ \E[Y] = \mA\vmu_X + \vb
+= \begin{bmatrix}1\cdot 1 + 2\cdot 2\\ 0\cdot 1 + 1\cdot 2\end{bmatrix} + \begin{bmatrix}1\\-1\end{bmatrix}
+= \begin{bmatrix}5\\2\end{bmatrix} + \begin{bmatrix}1\\-1\end{bmatrix} = \begin{bmatrix}6\\1\end{bmatrix}. \]
+\emph{Covariance.} Le vecteur constant $\vb$ ne change pas la covariance :
+\begin{align*}
+\mA\mSigma_X &= \begin{bmatrix}1&2\\0&1\end{bmatrix}\begin{bmatrix}2&1\\1&2\end{bmatrix}
+              = \begin{bmatrix}4&5\\1&2\end{bmatrix}\\
+\mA\mSigma_X\mA^\T &= \begin{bmatrix}4&5\\1&2\end{bmatrix}\begin{bmatrix}1&0\\2&1\end{bmatrix}
+              = \begin{bmatrix}14&5\\5&2\end{bmatrix}\\
+\Cov(Y) &= \begin{bmatrix}14&5\\5&2\end{bmatrix} + \begin{bmatrix}1&0\\0&1\end{bmatrix}
+              = \begin{bmatrix}15&5\\5&3\end{bmatrix}
+\end{align*}
+\begin{resultat}
+\[ Y\sim\Nc\!\left(\begin{bmatrix}6\\1\end{bmatrix},\ \begin{bmatrix}15&5\\5&3\end{bmatrix}\right). \]
+\end{resultat}
+\emph{Contrôle :} la covariance trouvée est symétrique, et son determinant $15\cdot 3 - 25 = 20$ est positif.
+
+\question{(b)}{QCM : pourquoi une transformation affine d'une Gaussienne reste-t-elle gaussienne ?}
+\begin{resultat}
+Réponse \textbf{(A)} : \emph{because linear transformations preserve normality}.
+\end{resultat}
+(B) est faux : la covariance devient $\mA\mSigma_X\mA^\T$, pas zéro. (C) est faux : la moyenne devient $\mA\vmu_X + \vb$.
+
+\question{(c)}{QCM : où trouve-t-on des transformations affines avec bruit gaussien ?}
+\begin{resultat}
+Réponse \textbf{(A)} : \emph{linear regression and probabilistic models}.
+\end{resultat}
+La régression linéaire s'écrit $y = \vw^\T\vx + b + \varepsilon$ avec $\varepsilon$ gaussien ; c'est ce modèle de bruit qui
+fait de la minimisation de l'erreur quadratique un maximum likelihood.
+
+% ====================================================================
+\section*{Exercice 5 -- Priors, entropie, Naive Bayes (3 points)}
+
+Cinq reviews, trois features binaires : $x_1$ (\emph{great}), $x_2$ (\emph{boring}), $x_3$ (\emph{excellent}).
+Positive : reviews 1, 4, 5 avec $(x_1,x_2,x_3) = (1,0,1), (1,0,0), (0,0,1)$. Negative : reviews 2, 3 avec
+$(1,1,0), (0,1,0)$. La table est en page 3 du sujet.
+
+\question{(a)}{Priors, et entropie de la distribution des classes en bits.}
+Un prior est la fréquence de la classe (\refNB) : $P(\text{Positive}) = 3/5$, $P(\text{Negative}) = 2/5$.
+
+L'entropie d'une distribution est $H = -\sum_y P(y)\log_2 P(y)$ (\refEntropie), avec $\log_2 x = \ln x/\ln 2$ à la
+calculatrice :
+\begin{align*}
+H &= -\tfrac35\log_2\tfrac35 - \tfrac25\log_2\tfrac25\\
+  &= 0{,}6\times 0{,}737 + 0{,}4\times 1{,}322\\
+  &= 0{,}442 + 0{,}529 .
+\end{align*}
+\begin{resultat}
+$P(\text{Positive}) = 0{,}6$, $P(\text{Negative}) = 0{,}4$, et $H\approx 0{,}971$ bit.
+\end{resultat}
+\emph{Interprétation :} les classes sont presque équilibrées, l'entropie est proche du maximum de 1 bit atteint pour
+deux classes équiprobables.
+
+\question{(b)}{Classe prédite par Naive Bayes pour $x_1 = 1$, $x_2 = 0$, $x_3 = 1$.}
+Likelihoods par comptage dans chaque classe :
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & $P(x_1 = 1\mid y)$ & $P(x_2 = 1\mid y)$ & $P(x_3 = 1\mid y)$\\
+\midrule
+Positive (3 reviews) & $2/3$ & $0/3 = 0$ & $2/3$\\
+Negative (2 reviews) & $1/2$ & $2/2 = 1$ & $0/2 = 0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+La review a $x_2 = 0$ : on utilise $P(x_2 = 0\mid y) = 1 - P(x_2 = 1\mid y)$. Avec l'indépendance conditionnelle des
+features sachant la classe,
+\[ P(y\mid\vx)\ \propto\ P(y)\,P(x_1 = 1\mid y)\,P(x_2 = 0\mid y)\,P(x_3 = 1\mid y) . \]
+\begin{align*}
+\text{Positive :}\quad & \tfrac35\cdot\tfrac23\cdot(1 - 0)\cdot\tfrac23 = \tfrac{4}{15}\approx 0{,}267\\
+\text{Negative :}\quad & \tfrac25\cdot\tfrac12\cdot(1 - 1)\cdot 0 = 0
+\end{align*}
+\begin{resultat}
+Le score de Positive est le plus grand : Naive Bayes prédit \textbf{Positive}.
+\end{resultat}
+\emph{Remarque.} Deux facteurs nuls annulent le score de Negative : aucune review négative ne contient
+\emph{excellent}, et toutes contiennent \emph{boring}.
+
+\end{document}

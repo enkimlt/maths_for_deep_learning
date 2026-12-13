@@ -1,0 +1,261 @@
+\documentclass[11pt,a4paper]{article}
+\input{../preambule.tex}
+
+% ---------- Macros locales au corrigé --------------------------
+\newtcolorbox{resultat}{enhanced,breakable,sharp corners,boxrule=0.5pt,colback=white,colframe=black,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newcommand{\question}[2]{\par\medskip\noindent\textbf{\ifx\relax#1\relax Question.\else Question~#1.\fi}~\textit{#2}\par\smallskip}
+\providecommand{\vf}{\bm{f}}
+\providecommand{\ve}{\bm{e}}
+\providecommand{\mH}{\bm{H}}
+\providecommand{\mY}{\bm{Y}}
+\providecommand{\mZ}{\bm{Z}}
+\newcommand{\Yh}{\widehat{\bm{Y}}}
+\newcommand{\grd}{\mathrm{d}}% préfixe des gradients du notebook : dZ2, dA2, ...
+\newcommand{\etape}[1]{\par\smallskip\noindent\emph{#1}~}
+
+\begin{document}
+\fiche{TD3c}{Corrigé du TD3}{Matrix calculus and neural networks}
+
+\textit{À lire après avoir cherché. Les renvois « C3.5 » désignent l'énoncé n°5 de la fiche de cours C3 ; « méthode Jacobian d'une couche »
+et « méthode back-propagation » désignent ses deux encadrés. Convention du cours : numerator layout, le Jacobian de
+$\vf:\R^n\to\R^m$ est une matrice $m\times n$ (C3.4).}
+
+% =================================================================
+\begin{exo}[Dimensions et Jacobians de $\vx^\T\vy$ et de $\vx\vx^\T$]
+On considère $f(\vx,\vy)=\vx^\T\vy$ et $\vf(\vx)=\vx\vx^\T$, avec $\vx,\vy\in\R^m$.
+
+\question{a}{Quelles sont les dimensions de $\pd f{\vx}$ ?}
+
+La dimension d'une dérivée est (forme de la sortie) $\times$ (forme de l'entrée) (C3.4, C3.9).
+
+\etape{Première fonction.} À $\vy$ fixé, $\vx\mapsto\vx^\T\vy$ va de $\R^m$ dans $\R$ : une sortie, $m$ entrées. Sa dérivée est un
+gradient, c'est-à-dire un vecteur ligne (C3.2) :
+\[\pd f{\vx}\in\R^{1\times m}.\]
+Le rôle de $\vx$ et de $\vy$ est symétrique, donc $\pd f{\vy}\in\R^{1\times m}$ aussi.
+
+\etape{Deuxième fonction.} $\vf(\vx)=\vx\vx^\T$ est une matrice $m\times m$ : $\vf$ va de $\R^m$ dans $\R^{m\times m}$. La sortie a la forme
+$m\times m$ et l'entrée la forme $m$ :
+\[\pd{\vf}{\vx}\in\R^{(m\times m)\times m}.\]
+Ce n'est plus une matrice mais un tenseur d'ordre 3, qui contient les $m^3$ dérivées partielles $\pd{f_{ij}}{x_k}$.
+
+\begin{resultat}
+$\pd{}{\vx}(\vx^\T\vy)\in\R^{1\times m}$ (vecteur ligne) ; \quad $\pd{}{\vx}(\vx\vx^\T)\in\R^{(m\times m)\times m}$ (tenseur d'ordre 3).
+\end{resultat}
+
+\question{b}{Calculer les Jacobians.}
+
+\etape{Première fonction.} On écrit $f$ en composantes, puis on dérive par rapport à une coordonnée $x_k$ :
+\begin{align*}
+f(\vx,\vy)&=\sum_{i=1}^mx_iy_i,\\
+\pd f{x_k}&=y_k&&\text{(seul le terme $i=k$ dépend de $x_k$)},\\
+\pd f{\vx}&=\begin{bmatrix}\pd f{x_1}&\cdots&\pd f{x_m}\end{bmatrix}=\begin{bmatrix}y_1&\cdots&y_m\end{bmatrix}=\vy^\T&&\text{(définition du gradient, C3.2)}.
+\end{align*}
+On retrouve l'identité $\pd{}{\vx}(\vx^\T\va)=\va^\T$ (C3.5). Par symétrie, $\pd f{\vy}=\vx^\T$. Si l'on regarde $f$ comme une fonction du
+vecteur $(\vx,\vy)\in\R^{2m}$, son Jacobian est la ligne $\begin{bmatrix}\vy^\T&\vx^\T\end{bmatrix}\in\R^{1\times2m}$.
+
+\etape{Deuxième fonction.} Le coefficient $(i,j)$ de $\vx\vx^\T$ est $f_{ij}(\vx)=x_ix_j$. On note $\delta_{ik}=\pd{x_i}{x_k}$, qui vaut $1$ si
+$i=k$ et $0$ sinon. Alors
+\begin{align*}
+\pd{f_{ij}}{x_k}&=\pd{x_i}{x_k}\,x_j+x_i\,\pd{x_j}{x_k}&&\text{(product rule, C3.3)}\\
+&=\delta_{ik}\,x_j+\delta_{jk}\,x_i.
+\end{align*}
+Lecture cas par cas : $\pd{f_{ij}}{x_k}$ vaut $x_j$ si $k=i\ne j$ ; $x_i$ si $k=j\ne i$ ; $2x_i$ si $k=i=j$ ; $0$ si $k\notin\{i,j\}$.
+
+On range ce tenseur par tranches, une matrice $m\times m$ par variable $x_k$. Avec $\ve_k$ le $k$-ième vecteur de la base canonique,
+$(\ve_k\vx^\T)_{ij}=\delta_{ik}x_j$ et $(\vx\ve_k^\T)_{ij}=x_i\delta_{jk}$, donc
+\[\pd{(\vx\vx^\T)}{x_k}=\ve_k\vx^\T+\vx\,\ve_k^\T\in\R^{m\times m}:\]
+la ligne $k$ vaut $\vx^\T$, la colonne $k$ vaut $\vx$, le coefficient $(k,k)$ vaut $2x_k$, tout le reste est nul.
+
+\etape{Contrôle pour $m=2$.} $\vx\vx^\T=\begin{bmatrix}x_1^2&x_1x_2\\x_1x_2&x_2^2\end{bmatrix}$, d'où en dérivant coefficient par coefficient
+\[\pd{(\vx\vx^\T)}{x_1}=\begin{bmatrix}2x_1&x_2\\x_2&0\end{bmatrix},\qquad\pd{(\vx\vx^\T)}{x_2}=\begin{bmatrix}0&x_1\\x_1&2x_2\end{bmatrix},\]
+ce qui est bien $\ve_k\vx^\T+\vx\,\ve_k^\T$ pour $k=1,2$.
+
+\begin{resultat}
+$\pd{}{\vx}(\vx^\T\vy)=\vy^\T$ \ et \ $\pd{}{\vy}(\vx^\T\vy)=\vx^\T$, dans $\R^{1\times m}$.
+
+$\pd{(\vx\vx^\T)_{ij}}{x_k}=\delta_{ik}\,x_j+\delta_{jk}\,x_i$, soit, tranche par tranche, $\pd{(\vx\vx^\T)}{x_k}=\ve_k\vx^\T+\vx\,\ve_k^\T$ pour $k=1,\dots,m$.
+\end{resultat}
+\end{exo}
+
+% =================================================================
+\begin{exo}[Chain rule : $\vf(\vz)=\sin(\vz)$, $\vz=\mA\vx+\vb$]
+\question{}{Calculer $\frac{\grd\vf}{\grd\vx}$ par la chain rule, en donnant la dimension de chaque dérivée partielle, pour
+$\vf(\vz)=\sin(\vz)$, $\vz=\mA\vx+\vb$, $\mA\in\R^{E\times D}$, $\vx\in\R^D$, $\vb\in\R^E$, le sinus étant appliqué à chaque composante de $\vz$.}
+
+On suit la méthode « Jacobian d'une couche » de C3.
+
+\etape{Étape 1 : dimensions.} L'application $\vx\mapsto\vz=\mA\vx+\vb$ va de $\R^D$ dans $\R^E$. Le sinus appliqué composante par
+composante conserve la taille : $\vz\mapsto\vf=\sin(\vz)$ va de $\R^E$ dans $\R^E$. La composée va donc de $\R^D$ dans $\R^E$ :
+\[\frac{\grd\vf}{\grd\vx}\in\R^{E\times D}\qquad\text{($E$ sorties, $D$ entrées).}\]
+
+\etape{Étape 2 : chain rule (C3.6).} La variable intermédiaire est $\vz$ :
+\[\frac{\grd\vf}{\grd\vx}=\underbrace{\pd{\vf}{\vz}}_{E\times E}\ \underbrace{\pd{\vz}{\vx}}_{E\times D}.\]
+
+\etape{Étape 3 : calcul de $\pd{\vf}{\vz}$.} La composante $f_i(\vz)=\sin(z_i)$ ne dépend que de $z_i$ :
+\[\pd{f_i}{z_j}=\begin{cases}\cos(z_i)&\text{si }i=j,\\0&\text{si }i\ne j,\end{cases}\qquad\text{donc}\qquad
+\pd{\vf}{\vz}=\begin{bmatrix}\cos(z_1)&&0\\&\ddots&\\0&&\cos(z_E)\end{bmatrix}=\diag(\cos\vz)\in\R^{E\times E}.\]
+
+\etape{Étape 4 : calcul de $\pd{\vz}{\vx}$.} La composante $z_i=\sum_{j=1}^DA_{ij}x_j+b_i$ donne $\pd{z_i}{x_j}=A_{ij}$ (le bias $b_i$ est
+constant) :
+\[\pd{\vz}{\vx}=\mA\in\R^{E\times D}\qquad\text{(C3.5).}\]
+
+\etape{Étape 5 : produit et contrôle.}
+\begin{align*}
+\frac{\grd\vf}{\grd\vx}&=\pd{\vf}{\vz}\,\pd{\vz}{\vx}&&\text{(chain rule)}\\
+&=\diag(\cos\vz)\,\mA\\
+&=\diag\bigl(\cos(\mA\vx+\vb)\bigr)\,\mA&&\text{(on remplace $\vz$ par $\mA\vx+\vb$)}.
+\end{align*}
+Dimensions : $(E\times E)(E\times D)=E\times D$, comme annoncé à l'étape 1. Multiplier à gauche par une matrice diagonale multiplie chaque
+ligne : le coefficient $(i,j)$ vaut $\cos(z_i)\,A_{ij}$.
+
+\begin{resultat}
+$\pd{\vf}{\vz}=\diag(\cos\vz)\in\R^{E\times E}$, \quad $\pd{\vz}{\vx}=\mA\in\R^{E\times D}$, \quad et
+\[\frac{\grd\vf}{\grd\vx}=\diag\bigl(\cos(\mA\vx+\vb)\bigr)\,\mA\in\R^{E\times D},\qquad
+\Bigl(\frac{\grd\vf}{\grd\vx}\Bigr)_{ij}=\cos\Bigl(\sum_{l=1}^DA_{il}x_l+b_i\Bigr)A_{ij}.\]
+La ligne $i$ de $\mA$ est multipliée par $\cos(z_i)$ : la sortie $i$ réagit d'autant moins à l'entrée que $\cos(z_i)$ est proche de $0$.
+\end{resultat}
+\end{exo}
+
+% =================================================================
+\section*{Lab : réseau de neurones simple}
+
+\question{1}{(Partie 1.1 du notebook.) Gradient de $f(x,y)=x^2+xy+3y^2$ ; sa dimension, sa direction, sa valeur en un point stationnaire.}
+
+On dérive par rapport à une variable, l'autre étant fixée (C3.2) :
+\[\pd fx=2x+y,\qquad\pd fy=x+6y.\]
+Au point $(1,-0{,}5)$ testé par le notebook : $\pd fx=2-0{,}5=1{,}5$ et $\pd fy=1-3=-2$.
+\begin{enumerate}
+  \item Le gradient a deux composantes, une par variable. Le notebook l'écrit en colonne ($2\times1$) ; avec la convention du cours c'est
+  la ligne $\begin{bmatrix}2x+y&x+6y\end{bmatrix}\in\R^{1\times2}$.
+  \item Il pointe dans la direction de plus forte croissance de $f$ (\emph{steepest ascent}) ; il est perpendiculaire aux courbes de niveau.
+  \item En un point stationnaire le gradient est nul. Ici $2x+y=0$ et $x+6y=0$ donnent $y=-2x$ puis $-11x=0$ : le seul point
+  stationnaire est $(0,0)$, et c'est un minimum (C3.13).
+\end{enumerate}
+\begin{resultat}
+$\nabla f(x,y)=(2x+y,\ x+6y)$ ; \quad $\nabla f(1,-0{,}5)=(1{,}5,\ -2)$ ; \quad $\nabla f=\vzero$ seulement en $(0,0)$.
+\end{resultat}
+
+\medskip
+\textbf{Une itération à la main sur le petit réseau de la fiche TD3.} Le réseau du notebook est
+$\mZ_1=\mX\mA_1+\vb_1$, $\mH=\tanh(\mZ_1)$, $\Yh=\mH\mA_2+\vb_2$, avec les échantillons en \emph{lignes}. Données ($n=2$, $d=2$, $h=2$, $m=1$, $\eta=0{,}1$) :
+\[\mX=\begin{bmatrix}1&2\\0&1\end{bmatrix},\quad\mY=\begin{bmatrix}2\\0\end{bmatrix},\quad
+\mA_1=\begin{bmatrix}1&-1\\0&0{,}5\end{bmatrix},\quad\vb_1=\begin{bmatrix}0&0{,}5\end{bmatrix},\quad
+\mA_2=\begin{bmatrix}2\\-1\end{bmatrix},\quad\vb_2=\begin{bmatrix}0\end{bmatrix}.\]
+Les valeurs sont arrondies à $10^{-4}$ ; les calculs sont enchaînés sans arrondi intermédiaire, si bien qu'en repartant des valeurs
+arrondies on peut trouver un écart d'une unité sur la dernière décimale.
+
+\question{2}{Forward pass (fonction \texttt{forward}) : calculer $\mZ_1$, $\mH$, $\Yh$.}
+
+\etape{Pre-activation de la couche cachée.} $\mZ_1=\mX\mA_1+\vb_1$, de forme $(n,d)(d,h)=(n,h)=(2,2)$ :
+\begin{align*}
+\mX\mA_1&=\begin{bmatrix}1&2\\0&1\end{bmatrix}\begin{bmatrix}1&-1\\0&0{,}5\end{bmatrix}
+=\begin{bmatrix}1\cdot1+2\cdot0&1\cdot(-1)+2\cdot0{,}5\\0\cdot1+1\cdot0&0\cdot(-1)+1\cdot0{,}5\end{bmatrix}
+=\begin{bmatrix}1&0\\0&0{,}5\end{bmatrix},\\
+\mZ_1&=\begin{bmatrix}1&0\\0&0{,}5\end{bmatrix}+\begin{bmatrix}0&0{,}5\end{bmatrix}
+=\begin{bmatrix}1&0{,}5\\0&1\end{bmatrix}&&\text{($\vb_1$ ajouté à chaque ligne)}.
+\end{align*}
+
+\etape{Activation.} $\mH=\tanh(\mZ_1)$, terme à terme :
+\[\mH=\begin{bmatrix}\tanh(1)&\tanh(0{,}5)\\\tanh(0)&\tanh(1)\end{bmatrix}=\begin{bmatrix}0{,}7616&0{,}4621\\0&0{,}7616\end{bmatrix}.\]
+
+\etape{Sortie (linéaire).} $\Yh=\mH\mA_2+\vb_2$, de forme $(n,h)(h,m)=(2,1)$ :
+\[\Yh=\begin{bmatrix}0{,}7616&0{,}4621\\0&0{,}7616\end{bmatrix}\begin{bmatrix}2\\-1\end{bmatrix}+0
+=\begin{bmatrix}2\times0{,}7616-0{,}4621\\2\times0-0{,}7616\end{bmatrix}=\begin{bmatrix}1{,}0611\\-0{,}7616\end{bmatrix}.\]
+
+\begin{resultat}
+$\mZ_1=\begin{bmatrix}1&0{,}5\\0&1\end{bmatrix}$, \quad $\mH=\begin{bmatrix}0{,}7616&0{,}4621\\0&0{,}7616\end{bmatrix}$, \quad
+$\Yh=\begin{bmatrix}1{,}0611\\-0{,}7616\end{bmatrix}$.
+\end{resultat}
+
+\question{3}{Loss (fonction \texttt{mse\_loss}).}
+
+\begin{align*}
+L&=\frac1n\norm{\Yh-\mY}_F^2=\frac1n\sum_{i=1}^n(\hat y_i-y_i)^2,\\
+\Yh-\mY&=\begin{bmatrix}1{,}0611-2\\-0{,}7616-0\end{bmatrix}=\begin{bmatrix}-0{,}9389\\-0{,}7616\end{bmatrix},\\
+L&=\frac12\bigl(0{,}9389^2+0{,}7616^2\bigr)=\frac12\,(0{,}8816+0{,}5800)=0{,}7308.
+\end{align*}
+\begin{resultat}
+$L=0{,}7308$.
+\end{resultat}
+
+\question{4}{Backward pass (fonction \texttt{backward}) : calculer tous les gradients, avec leur forme.}
+
+On remonte le graphe $\mX\to\mZ_1\to\mH\to\Yh\to L$ de droite à gauche (méthode back-propagation de C3). Chaque tableau
+$\grd\bm V$ contient les dérivées $\pd L{V_{ij}}$ et a la forme de $\bm V$.
+
+\etape{Sortie.} $L=\frac1n\sum_i(\hat y_i-y_i)^2$ donne $\pd L{\hat y_i}=\frac2n(\hat y_i-y_i)$, et ici $\frac2n=1$ :
+\[\grd\mZ_2=\frac2n(\Yh-\mY)=\begin{bmatrix}-0{,}9389\\-0{,}7616\end{bmatrix}\qquad\text{forme }(2,1).\]
+
+\etape{Paramètres de la couche de sortie.} Comme $\hat y_{ik}=\sum_jH_{ij}(\mA_2)_{jk}+(\vb_2)_k$, la chain rule donne
+$\pd L{(\mA_2)_{jk}}=\sum_iH_{ij}\,(\grd\mZ_2)_{ik}$ et $\pd L{(\vb_2)_k}=\sum_i(\grd\mZ_2)_{ik}$ :
+\begin{align*}
+\grd\mA_2&=\mH^\T\grd\mZ_2=\begin{bmatrix}0{,}7616&0\\0{,}4621&0{,}7616\end{bmatrix}\begin{bmatrix}-0{,}9389\\-0{,}7616\end{bmatrix}
+=\begin{bmatrix}-0{,}7151+0\\-0{,}4339-0{,}5800\end{bmatrix}=\begin{bmatrix}-0{,}7151\\-1{,}0139\end{bmatrix}&&\text{forme }(2,1),\\
+\grd\vb_2&=\text{somme des lignes de }\grd\mZ_2=-0{,}9389-0{,}7616=-1{,}7005&&\text{forme }(1,1).
+\end{align*}
+
+\etape{Retour vers la couche cachée.} De même $\pd L{H_{ij}}=\sum_k(\grd\mZ_2)_{ik}(\mA_2)_{jk}$ :
+\[\grd\mH=\grd\mZ_2\,\mA_2^\T=\begin{bmatrix}-0{,}9389\\-0{,}7616\end{bmatrix}\begin{bmatrix}2&-1\end{bmatrix}
+=\begin{bmatrix}-1{,}8779&0{,}9389\\-1{,}5232&0{,}7616\end{bmatrix}\qquad\text{forme }(2,2).\]
+
+\etape{Traversée de l'activation.} $H_{ij}=\tanh\bigl((\mZ_1)_{ij}\bigr)$ et $\tanh'=1-\tanh^2$ (C3.15) : on multiplie terme à terme par
+$1-H_{ij}^2$, déjà connu grâce au forward pass.
+\begin{align*}
+1-\mH\odot\mH&=\begin{bmatrix}1-0{,}5800&1-0{,}2136\\1-0&1-0{,}5800\end{bmatrix}=\begin{bmatrix}0{,}4200&0{,}7864\\1&0{,}4200\end{bmatrix},\\
+\grd\mZ_1&=\grd\mH\odot(1-\mH\odot\mH)=\begin{bmatrix}-1{,}8779\times0{,}4200&0{,}9389\times0{,}7864\\-1{,}5232\times1&0{,}7616\times0{,}4200\end{bmatrix}
+=\begin{bmatrix}-0{,}7887&0{,}7384\\-1{,}5232&0{,}3199\end{bmatrix}.
+\end{align*}
+
+\etape{Paramètres de la couche cachée.} Mêmes formules qu'en sortie, avec $\mX$ à la place de $\mH$ :
+\begin{align*}
+\grd\mA_1&=\mX^\T\grd\mZ_1=\begin{bmatrix}1&0\\2&1\end{bmatrix}\begin{bmatrix}-0{,}7887&0{,}7384\\-1{,}5232&0{,}3199\end{bmatrix}
+=\begin{bmatrix}-0{,}7887&0{,}7384\\-3{,}1005&1{,}7967\end{bmatrix}&&\text{forme }(2,2),\\
+\grd\vb_1&=\text{somme des lignes de }\grd\mZ_1=\begin{bmatrix}-2{,}3118&1{,}0583\end{bmatrix}&&\text{forme }(1,2).
+\end{align*}
+Chaque gradient a bien la forme du paramètre correspondant.
+
+\begin{resultat}
+$\grd\mA_2=\begin{bmatrix}-0{,}7151\\-1{,}0139\end{bmatrix}$, \ $\grd\vb_2=\begin{bmatrix}-1{,}7005\end{bmatrix}$, \
+$\grd\mA_1=\begin{bmatrix}-0{,}7887&0{,}7384\\-3{,}1005&1{,}7967\end{bmatrix}$, \ $\grd\vb_1=\begin{bmatrix}-2{,}3118&1{,}0583\end{bmatrix}$.
+
+Intermédiaires : $\grd\mZ_2=\begin{bmatrix}-0{,}9389\\-0{,}7616\end{bmatrix}$, \
+$\grd\mH=\begin{bmatrix}-1{,}8779&0{,}9389\\-1{,}5232&0{,}7616\end{bmatrix}$, \
+$\grd\mZ_1=\begin{bmatrix}-0{,}7887&0{,}7384\\-1{,}5232&0{,}3199\end{bmatrix}$.
+\end{resultat}
+
+\question{5}{Mise à jour (fonction \texttt{update\_parameters}) avec $\eta=0{,}1$, puis contrôle.}
+
+Un pas de gradient descent (voir C4) remplace chaque paramètre $\theta$ par $\theta-\eta\,\grd\theta$ :
+\begin{align*}
+\mA_1&\leftarrow\begin{bmatrix}1&-1\\0&0{,}5\end{bmatrix}-0{,}1\begin{bmatrix}-0{,}7887&0{,}7384\\-3{,}1005&1{,}7967\end{bmatrix}
+=\begin{bmatrix}1{,}0789&-1{,}0738\\0{,}3100&0{,}3203\end{bmatrix},\\
+\vb_1&\leftarrow\begin{bmatrix}0&0{,}5\end{bmatrix}-0{,}1\begin{bmatrix}-2{,}3118&1{,}0583\end{bmatrix}=\begin{bmatrix}0{,}2312&0{,}3942\end{bmatrix},\\
+\mA_2&\leftarrow\begin{bmatrix}2\\-1\end{bmatrix}-0{,}1\begin{bmatrix}-0{,}7151\\-1{,}0139\end{bmatrix}=\begin{bmatrix}2{,}0715\\-0{,}8986\end{bmatrix},\\
+\vb_2&\leftarrow0-0{,}1\times(-1{,}7005)=0{,}1701.
+\end{align*}
+Contrôle : un nouveau forward pass avec ces paramètres donne $\Yh=\begin{bmatrix}2{,}1911\\0{,}6419\end{bmatrix}$, donc
+$L=\frac12\bigl(0{,}1911^2+0{,}6419^2\bigr)=0{,}2243$. La loss a diminué : le pas va dans le bon sens.
+
+\begin{resultat}
+Après une itération :
+\[\mA_1=\begin{bmatrix}1{,}0789&-1{,}0738\\0{,}3100&0{,}3203\end{bmatrix},\quad\vb_1=\begin{bmatrix}0{,}2312&0{,}3942\end{bmatrix},\quad
+\mA_2=\begin{bmatrix}2{,}0715\\-0{,}8986\end{bmatrix},\quad\vb_2=\begin{bmatrix}0{,}1701\end{bmatrix}.\]
+La loss passe de $0{,}7308$ à $0{,}2243$.
+\end{resultat}
+
+\question{6}{(Partie 6.1 du notebook.) Questions d'interprétation.}
+\begin{enumerate}
+  \item \textbf{La loss décroît-elle de façon monotone ?} Pas nécessairement. Chaque mise à jour suit le gradient d'un mini-batch, qui
+  n'est qu'une estimation bruitée du gradient de la loss tracée (celle du dataset complet). La courbe descend en tendance, avec de petites
+  remontées d'une epoch à l'autre.
+  \item \textbf{Graphe prédictions contre cibles.} Les points doivent s'aligner sur la diagonale $\hat y=y$. L'écart résiduel vient du
+  bruit des données, d'écart-type $0{,}12$ : la loss ne descend guère sous $0{,}12^2\approx0{,}014$.
+  \item \textbf{Pourquoi des unités $\tanh$ apprennent-elles une relation linéaire ?} Près de $0$, $\tanh(z)\approx z$ (Taylor polynomial de
+  degré 1, C3.1) : avec de petites pre-activations, la couche cachée est presque linéaire, et la couche de sortie est linéaire. Le réseau
+  peut donc approcher la fonction affine $2x_1-3x_2+1$ ; la non-linéarité ajoute de la capacité, elle n'en retire pas.
+  \item \textbf{Learning rate.} Multiplié par 10, les pas $\eta\,\nabla L$ sont plus grands : la descente est plus rapide au début mais la
+  courbe oscille davantage, et un pas trop grand fait diverger la loss. Divisé par 100, les pas sont minuscules : la loss décroît très
+  lentement et il faut beaucoup plus d'epochs pour atteindre le même niveau (under-training).
+\end{enumerate}
+
+\end{document}
